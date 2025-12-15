@@ -1,0 +1,85 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { Project } from "@/generated/prisma";
+import Modal from "../ui/Modal";
+
+interface ProjectFormProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSubmit: (data: { name: string; description: string }) => void;
+  project?: Project | null;
+}
+
+export default function ProjectForm({
+  isOpen,
+  onClose,
+  onSubmit,
+  project,
+}: ProjectFormProps) {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+
+  useEffect(() => {
+    if (project) {
+      setName(project.name);
+      setDescription(project.description || "");
+    } else {
+      setName("");
+      setDescription("");
+    }
+  }, [project, isOpen]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    onSubmit({ name: name.trim(), description: description.trim() });
+    onClose();
+  };
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={project ? "Edit Project" : "Create Project"}
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="block text-sm font-medium text-text-primary mb-1">
+            Project Name
+          </label>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="input"
+            placeholder="Enter project name"
+            autoFocus
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-text-primary mb-1">
+            Description (Optional)
+          </label>
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="textarea"
+            placeholder="Enter project description"
+            rows={3}
+          />
+        </div>
+
+        <div className="flex justify-end gap-3 pt-2">
+          <button type="button" onClick={onClose} className="btn btn-secondary">
+            Cancel
+          </button>
+          <button type="submit" className="btn btn-primary">
+            {project ? "Update" : "Create"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
