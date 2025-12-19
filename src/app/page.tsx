@@ -5,10 +5,13 @@ import { Project, Prompt } from "@/generated/prisma";
 import Sidebar from "@/components/layout/Sidebar";
 import PromptsPanel from "@/components/layout/PromptsPanel";
 import PromptEditor from "@/components/layout/PromptEditor";
-import ProjectForm from "@/components/shared/ProjectForm";
 import PromptForm from "@/components/shared/PromptForm";
+import { Copy, Check } from "lucide-react";
 
 type PromptWithProject = Prompt & { project?: Project };
+
+// Auto-save interval in milliseconds (2 minutes)
+const AUTO_SAVE_INTERVAL = 2 * 60 * 1000;
 
 export default function Home() {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -17,15 +20,17 @@ export default function Home() {
   const [selectedPromptId, setSelectedPromptId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [isCopied, setIsCopied] = useState(false);
+
+  // Auto-save ref to track if save is in progress
+  const isSavingRef = useRef(false);
 
   // Current prompt content for editing
   const [editingContent, setEditingContent] = useState("");
   const [editingTitle, setEditingTitle] = useState("");
 
   // Modal states
-  const [isProjectModalOpen, setIsProjectModalOpen] = useState(false);
   const [isPromptModalOpen, setIsPromptModalOpen] = useState(false);
-  const [editingProject, setEditingProject] = useState<Project | null>(null);
 
   // Get selected prompt
   const selectedPrompt = prompts.find((p) => p.id === selectedPromptId);
@@ -112,9 +117,10 @@ export default function Home() {
   };
 
   // Universal Save function
-  const handleSaveAll = async () => {
-    if (!selectedPrompt || !hasUnsavedChanges) return;
+  const handleSaveAll = useCallback(async () => {
+    if (!selectedPrompt || !hasUnsavedChanges || isSavingRef.current) return;
 
+    isSavingRef.current = true;
     try {
       const response = await fetch(`/api/prompts/${selectedPrompt.id}`, {
         method: "PUT",
@@ -130,66 +136,32 @@ export default function Home() {
       }
     } catch (error) {
       console.error("Failed to save prompt:", error);
+    } finally {
+      isSavingRef.current = false;
     }
-  };
+  }, [selectedPrompt, hasUnsavedChanges, editingTitle, editingContent, fetchPrompts]);
 
-  // Project handlers
-  const handleCreateProject = () => {
-    setEditingProject(null);
-    setIsProjectModalOpen(true);
-  };
-
-  const handleEditProject = (project: Project) => {
-    setEditingProject(project);
-    setIsProjectModalOpen(true);
-  };
-
-  const handleProjectSubmit = async (data: { name: string; description: string }) => {
-    try {
-      if (editingProject) {
-        const response = await fetch(`/api/projects/${editingProject.id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        });
-        if (response.ok) {
-          fetchProjects();
-        }
-      } else {
-        const response = await fetch("/api/projects", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        });
-        if (response.ok) {
-          const newProject = await response.json();
-          fetchProjects();
-          setSelectedProjectId(newProject.id);
-        }
+  // Auto-save effect
+  useEffect(() => {
+    const autoSaveTimer = setInterval(() => {
+      if (hasUnsavedChanges && selectedPrompt && !isSavingRef.current) {
+        handleSaveAll();
       }
-    } catch (error) {
-      console.error("Failed to save project:", error);
-    }
-  };
+    }, AUTO_SAVE_INTERVAL);
 
-  const handleDeleteProject = async (projectId: string) => {
-    if (!confirm("Are you sure you want to delete this project? All prompts in this project will also be deleted.")) {
-      return;
-    }
+    return () => clearInterval(autoSaveTimer);
+  }, [hasUnsavedChanges, selectedPrompt, handleSaveAll]);
 
+  // Copy to clipboard function
+  const handleCopyToClipboard = async () => {
+    if (!editingContent) return;
+    
     try {
-      const response = await fetch(`/api/projects/${projectId}`, {
-        method: "DELETE",
-      });
-      if (response.ok) {
-        if (selectedProjectId === projectId) {
-          setSelectedProjectId(null);
-          setSelectedPromptId(null);
-        }
-        fetchProjects();
-      }
+      await navigator.clipboard.writeText(editingContent);
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 2000);
     } catch (error) {
-      console.error("Failed to delete project:", error);
+      console.error("Failed to copy to clipboard:", error);
     }
   };
 
@@ -263,9 +235,13 @@ export default function Home() {
         projects={projects}
         selectedProjectId={selectedProjectId}
         onSelectProject={setSelectedProjectId}
-        onCreateProject={handleCreateProject}
-        onEditProject={handleEditProject}
-        onDeleteProject={handleDeleteProject}
+        onProjectCreated={fetchProjects}
+        onProjectUpdated={fetchProjects}
+        onProjectDeleted={() => {
+          fetchProjects();
+          // Clear selection if the deleted project was selected
+          // The Sidebar handles deletion internally
+        }}
       />
 
       {/* Prompts Panel (sub-sidebar) */}
@@ -299,13 +275,28 @@ export default function Home() {
                 {selectedProjectId ? "Select a prompt" : "Select a project to get started"}
               </h1>
             )}
-            {hasUnsavedChanges && (
-              <span className="text-xs text-warning bg-warning/20 px-2 py-0.5 rounded">
-                Unsaved
-              </span>
-            )}
           </div>
           <div className="flex items-center gap-2">
+            {/* Copy to Clipboard Button */}
+            {selectedPrompt && (
+              <button
+                onClick={handleCopyToClipboard}
+                className="btn btn-secondary text-sm flex items-center gap-2"
+                title="Copy prompt to clipboard"
+              >
+                {isCopied ? (
+                  <>
+                    <Check className="w-4 h-4 text-green-400" />
+                    Copied!
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4" />
+                    Copy
+                  </>
+                )}
+              </button>
+            )}
             {selectedPrompt && (
               <button
                 onClick={() => handleDeletePrompt(selectedPrompt.id)}
@@ -314,25 +305,21 @@ export default function Home() {
                 Delete
               </button>
             )}
+            {/* Save Button with Status Indicator */}
             <button
               onClick={handleSaveAll}
               disabled={!hasUnsavedChanges}
-              className={`btn btn-primary text-sm ${!hasUnsavedChanges ? "opacity-50 cursor-not-allowed" : ""}`}
+              className={`btn text-sm flex items-center gap-2 ${
+                hasUnsavedChanges 
+                  ? "btn-primary" 
+                  : "bg-secondary-bg border border-border text-text-secondary cursor-not-allowed opacity-70"
+              }`}
             >
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"
-                />
-              </svg>
-              Save
+              {/* Status Dot */}
+              <span className={`w-2 h-2 rounded-full ${
+                hasUnsavedChanges ? "bg-red-500" : "bg-green-500"
+              }`} />
+              {hasUnsavedChanges ? "Save" : "All Saved"}
             </button>
           </div>
         </header>
@@ -348,13 +335,6 @@ export default function Home() {
       </main>
 
       {/* Modals */}
-      <ProjectForm
-        isOpen={isProjectModalOpen}
-        onClose={() => setIsProjectModalOpen(false)}
-        onSubmit={handleProjectSubmit}
-        project={editingProject}
-      />
-
       <PromptForm
         isOpen={isPromptModalOpen}
         onClose={() => setIsPromptModalOpen(false)}
