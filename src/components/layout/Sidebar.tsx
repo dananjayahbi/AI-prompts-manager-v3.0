@@ -20,12 +20,12 @@ export default function Sidebar({
   onDeleteProject,
 }: SidebarProps) {
   return (
-    <aside className="w-64 min-h-screen bg-secondary-bg border-r border-border flex flex-col">
+    <aside className="w-56 h-screen bg-secondary-bg border-r border-border flex flex-col">
       {/* Header */}
       <div className="p-4 border-b border-border">
-        <h1 className="text-xl font-bold text-text-primary flex items-center gap-2">
+        <h1 className="text-lg font-bold text-text-primary flex items-center gap-2">
           <svg
-            className="w-6 h-6 text-accent"
+            className="w-5 h-5 text-accent"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -69,33 +69,6 @@ export default function Sidebar({
             </button>
           </div>
 
-          {/* All Prompts Option */}
-          <button
-            onClick={() => onSelectProject(null)}
-            className={`w-full text-left px-3 py-2 rounded-md mb-1 transition-colors ${
-              selectedProjectId === null
-                ? "bg-accent text-text-primary"
-                : "text-text-primary hover:bg-primary-bg"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
-                />
-              </svg>
-              <span className="text-sm">All Prompts</span>
-            </div>
-          </button>
-
           {/* Project Items */}
           {projects.map((project) => (
             <div
@@ -111,7 +84,7 @@ export default function Sidebar({
                 className="flex items-center gap-2 flex-1 text-left"
               >
                 <svg
-                  className="w-4 h-4"
+                  className="w-4 h-4 flex-shrink-0"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -177,9 +150,17 @@ export default function Sidebar({
           ))}
 
           {projects.length === 0 && (
-            <p className="text-sm text-text-muted px-3 py-2">
-              No projects yet. Create one to get started!
-            </p>
+            <div className="text-center py-4">
+              <p className="text-sm text-text-muted mb-3">
+                No projects yet
+              </p>
+              <button
+                onClick={onCreateProject}
+                className="text-xs text-accent hover:text-accent-hover transition-colors"
+              >
+                + Create your first project
+              </button>
+            </div>
           )}
         </div>
       </div>

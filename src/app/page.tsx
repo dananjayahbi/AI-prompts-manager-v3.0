@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Project, Prompt } from "@/generated/prisma";
 import Sidebar from "@/components/layout/Sidebar";
-import SearchInput from "@/components/ui/SearchInput";
+import PromptsPanel from "@/components/layout/PromptsPanel";
+import PromptEditor from "@/components/layout/PromptEditor";
 import ProjectForm from "@/components/shared/ProjectForm";
 import PromptForm from "@/components/shared/PromptForm";
-import PromptCard from "@/components/shared/PromptCard";
 
 type PromptWithProject = Prompt & { project?: Project };
 
@@ -14,14 +14,22 @@ export default function Home() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [prompts, setPrompts] = useState<PromptWithProject[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedPromptId, setSelectedPromptId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+
+  // Current prompt content for editing
+  const [editingContent, setEditingContent] = useState("");
+  const [editingTitle, setEditingTitle] = useState("");
 
   // Modal states
   const [isProjectModalOpen, setIsProjectModalOpen] = useState(false);
   const [isPromptModalOpen, setIsPromptModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
-  const [editingPrompt, setEditingPrompt] = useState<Prompt | null>(null);
+
+  // Get selected prompt
+  const selectedPrompt = prompts.find((p) => p.id === selectedPromptId);
+  const selectedProject = projects.find((p) => p.id === selectedProjectId);
 
   // Fetch projects
   const fetchProjects = useCallback(async () => {
@@ -36,18 +44,15 @@ export default function Home() {
     }
   }, []);
 
-  // Fetch prompts
+  // Fetch prompts for selected project
   const fetchPrompts = useCallback(async () => {
+    if (!selectedProjectId) {
+      setPrompts([]);
+      return;
+    }
+    
     try {
-      const params = new URLSearchParams();
-      if (selectedProjectId) {
-        params.set("projectId", selectedProjectId);
-      }
-      if (searchQuery) {
-        params.set("search", searchQuery);
-      }
-
-      const response = await fetch(`/api/prompts?${params.toString()}`);
+      const response = await fetch(`/api/prompts?projectId=${selectedProjectId}`);
       if (response.ok) {
         const data = await response.json();
         setPrompts(data);
@@ -55,23 +60,78 @@ export default function Home() {
     } catch (error) {
       console.error("Failed to fetch prompts:", error);
     }
-  }, [selectedProjectId, searchQuery]);
+  }, [selectedProjectId]);
 
   // Initial data load
   useEffect(() => {
     const loadData = async () => {
       setIsLoading(true);
       await fetchProjects();
-      await fetchPrompts();
       setIsLoading(false);
     };
     loadData();
-  }, [fetchProjects, fetchPrompts]);
+  }, [fetchProjects]);
 
-  // Refetch prompts when filters change
+  // Fetch prompts when project changes
   useEffect(() => {
     fetchPrompts();
-  }, [selectedProjectId, searchQuery, fetchPrompts]);
+    setSelectedPromptId(null);
+    setEditingContent("");
+    setEditingTitle("");
+    setHasUnsavedChanges(false);
+  }, [selectedProjectId, fetchPrompts]);
+
+  // Update editing content when selected prompt changes
+  useEffect(() => {
+    if (selectedPrompt) {
+      setEditingContent(selectedPrompt.contentRegularPrompt);
+      setEditingTitle(selectedPrompt.title);
+      setHasUnsavedChanges(false);
+    } else {
+      setEditingContent("");
+      setEditingTitle("");
+    }
+  }, [selectedPromptId, selectedPrompt]);
+
+  // Handle content change
+  const handleContentChange = (newContent: string) => {
+    setEditingContent(newContent);
+    if (selectedPrompt && newContent !== selectedPrompt.contentRegularPrompt) {
+      setHasUnsavedChanges(true);
+    } else {
+      setHasUnsavedChanges(false);
+    }
+  };
+
+  // Handle title change
+  const handleTitleChange = (newTitle: string) => {
+    setEditingTitle(newTitle);
+    if (selectedPrompt && newTitle !== selectedPrompt.title) {
+      setHasUnsavedChanges(true);
+    }
+  };
+
+  // Universal Save function
+  const handleSaveAll = async () => {
+    if (!selectedPrompt || !hasUnsavedChanges) return;
+
+    try {
+      const response = await fetch(`/api/prompts/${selectedPrompt.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: editingTitle,
+          contentRegularPrompt: editingContent,
+        }),
+      });
+      if (response.ok) {
+        await fetchPrompts();
+        setHasUnsavedChanges(false);
+      }
+    } catch (error) {
+      console.error("Failed to save prompt:", error);
+    }
+  };
 
   // Project handlers
   const handleCreateProject = () => {
@@ -102,7 +162,9 @@ export default function Home() {
           body: JSON.stringify(data),
         });
         if (response.ok) {
+          const newProject = await response.json();
           fetchProjects();
+          setSelectedProjectId(newProject.id);
         }
       }
     } catch (error) {
@@ -122,9 +184,9 @@ export default function Home() {
       if (response.ok) {
         if (selectedProjectId === projectId) {
           setSelectedProjectId(null);
+          setSelectedPromptId(null);
         }
         fetchProjects();
-        fetchPrompts();
       }
     } catch (error) {
       console.error("Failed to delete project:", error);
@@ -133,12 +195,6 @@ export default function Home() {
 
   // Prompt handlers
   const handleCreatePrompt = () => {
-    setEditingPrompt(null);
-    setIsPromptModalOpen(true);
-  };
-
-  const handleEditPrompt = (prompt: Prompt) => {
-    setEditingPrompt(prompt);
     setIsPromptModalOpen(true);
   };
 
@@ -150,27 +206,18 @@ export default function Home() {
     highlightColor: string | null;
   }) => {
     try {
-      if (editingPrompt) {
-        const response = await fetch(`/api/prompts/${editingPrompt.id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        });
-        if (response.ok) {
-          fetchPrompts();
-        }
-      } else {
-        const response = await fetch("/api/prompts", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        });
-        if (response.ok) {
-          fetchPrompts();
-        }
+      const response = await fetch("/api/prompts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (response.ok) {
+        const newPrompt = await response.json();
+        await fetchPrompts();
+        setSelectedPromptId(newPrompt.id);
       }
     } catch (error) {
-      console.error("Failed to save prompt:", error);
+      console.error("Failed to create prompt:", error);
     }
   };
 
@@ -184,6 +231,9 @@ export default function Home() {
         method: "DELETE",
       });
       if (response.ok) {
+        if (selectedPromptId === promptId) {
+          setSelectedPromptId(null);
+        }
         fetchPrompts();
       }
     } catch (error) {
@@ -206,10 +256,9 @@ export default function Home() {
     }
   };
 
-  const selectedProject = projects.find((p) => p.id === selectedProjectId);
-
   return (
-    <div className="flex min-h-screen bg-primary-bg">
+    <div className="flex h-screen bg-primary-bg overflow-hidden">
+      {/* Projects Sidebar */}
       <Sidebar
         projects={projects}
         selectedProjectId={selectedProjectId}
@@ -219,31 +268,56 @@ export default function Home() {
         onDeleteProject={handleDeleteProject}
       />
 
-      <main className="flex-1 p-6">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-2xl font-bold text-text-primary">
-              {selectedProject ? selectedProject.name : "All Prompts"}
-            </h1>
-            {selectedProject?.description && (
-              <p className="text-sm text-text-muted mt-1">
-                {selectedProject.description}
-              </p>
+      {/* Prompts Panel (sub-sidebar) */}
+      {selectedProjectId && (
+        <PromptsPanel
+          prompts={prompts}
+          selectedPromptId={selectedPromptId}
+          projectName={selectedProject?.name || ""}
+          onSelectPrompt={setSelectedPromptId}
+          onCreatePrompt={handleCreatePrompt}
+          onDeletePrompt={handleDeletePrompt}
+          onToggleFavorite={handleToggleFavorite}
+        />
+      )}
+
+      {/* Main Content - Prompt Editor */}
+      <main className="flex-1 flex flex-col h-full overflow-hidden">
+        {/* Header with Save Button */}
+        <header className="flex items-center justify-between px-6 py-3 bg-secondary-bg border-b border-border">
+          <div className="flex items-center gap-2">
+            {selectedPrompt ? (
+              <input
+                type="text"
+                value={editingTitle}
+                onChange={(e) => handleTitleChange(e.target.value)}
+                className="text-lg font-semibold bg-transparent border-none outline-none text-text-primary"
+                placeholder="Prompt title"
+              />
+            ) : (
+              <h1 className="text-lg font-semibold text-text-primary">
+                {selectedProjectId ? "Select a prompt" : "Select a project to get started"}
+              </h1>
+            )}
+            {hasUnsavedChanges && (
+              <span className="text-xs text-warning bg-warning/20 px-2 py-0.5 rounded">
+                Unsaved
+              </span>
             )}
           </div>
-          <div className="flex items-center gap-4">
-            <div className="w-64">
-              <SearchInput
-                value={searchQuery}
-                onChange={setSearchQuery}
-                placeholder="Search prompts..."
-              />
-            </div>
+          <div className="flex items-center gap-2">
+            {selectedPrompt && (
+              <button
+                onClick={() => handleDeletePrompt(selectedPrompt.id)}
+                className="btn btn-danger text-sm"
+              >
+                Delete
+              </button>
+            )}
             <button
-              onClick={handleCreatePrompt}
-              className="btn btn-primary"
-              disabled={projects.length === 0}
+              onClick={handleSaveAll}
+              disabled={!hasUnsavedChanges}
+              className={`btn btn-primary text-sm ${!hasUnsavedChanges ? "opacity-50 cursor-not-allowed" : ""}`}
             >
               <svg
                 className="w-4 h-4"
@@ -255,66 +329,22 @@ export default function Home() {
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   strokeWidth={2}
-                  d="M12 4v16m8-8H4"
+                  d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"
                 />
               </svg>
-              New Prompt
+              Save
             </button>
           </div>
-        </div>
+        </header>
 
-        {/* Content */}
-        {isLoading ? (
-          <div className="flex items-center justify-center h-64">
-            <div className="text-text-muted">Loading...</div>
-          </div>
-        ) : prompts.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-64 text-center">
-            <svg
-              className="w-16 h-16 text-text-secondary mb-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={1.5}
-                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-              />
-            </svg>
-            <h3 className="text-lg font-medium text-text-primary mb-2">
-              No prompts yet
-            </h3>
-            <p className="text-text-muted mb-4">
-              {projects.length === 0
-                ? "Create a project first, then add prompts to it."
-                : "Create your first prompt to get started."}
-            </p>
-            {projects.length === 0 ? (
-              <button onClick={handleCreateProject} className="btn btn-primary">
-                Create Project
-              </button>
-            ) : (
-              <button onClick={handleCreatePrompt} className="btn btn-primary">
-                Create Prompt
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {prompts.map((prompt) => (
-              <PromptCard
-                key={prompt.id}
-                prompt={prompt}
-                onEdit={handleEditPrompt}
-                onDelete={handleDeletePrompt}
-                onToggleFavorite={handleToggleFavorite}
-                showProject={!selectedProjectId}
-              />
-            ))}
-          </div>
-        )}
+        {/* Prompt Editor Area */}
+        <PromptEditor
+          content={editingContent}
+          onChange={handleContentChange}
+          isLoading={isLoading}
+          hasProject={!!selectedProjectId}
+          hasPrompt={!!selectedPrompt}
+        />
       </main>
 
       {/* Modals */}
@@ -329,7 +359,7 @@ export default function Home() {
         isOpen={isPromptModalOpen}
         onClose={() => setIsPromptModalOpen(false)}
         onSubmit={handlePromptSubmit}
-        prompt={editingPrompt}
+        prompt={null}
         projects={projects}
         selectedProjectId={selectedProjectId}
       />

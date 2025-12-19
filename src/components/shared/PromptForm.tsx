@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import { Prompt, Project } from "@/generated/prisma";
 import Modal from "../ui/Modal";
-import ColorPicker from "../ui/ColorPicker";
 
 interface PromptFormProps {
   isOpen: boolean;
@@ -30,67 +29,39 @@ export default function PromptForm({
 }: PromptFormProps) {
   const [title, setTitle] = useState("");
   const [contentRegularPrompt, setContentRegularPrompt] = useState("");
-  const [contentJsonPrompt, setContentJsonPrompt] = useState<string | null>(null);
-  const [projectId, setProjectId] = useState("");
-  const [highlightColor, setHighlightColor] = useState<string | null>(null);
-  const [isConverting, setIsConverting] = useState(false);
 
   useEffect(() => {
     if (prompt) {
       setTitle(prompt.title);
       setContentRegularPrompt(prompt.contentRegularPrompt);
-      setContentJsonPrompt(prompt.contentJsonPrompt);
-      setProjectId(prompt.projectId);
-      setHighlightColor(prompt.highlightColor);
     } else {
       setTitle("");
       setContentRegularPrompt("");
-      setContentJsonPrompt(null);
-      setProjectId(selectedProjectId || (projects[0]?.id || ""));
-      setHighlightColor(null);
     }
-  }, [prompt, isOpen, projects, selectedProjectId]);
+  }, [prompt, isOpen]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !contentRegularPrompt.trim() || !projectId) return;
+    if (!title.trim()) return;
+    
+    const projectId = selectedProjectId || projects[0]?.id;
+    if (!projectId) return;
+
     onSubmit({
       title: title.trim(),
-      contentRegularPrompt: contentRegularPrompt.trim(),
-      contentJsonPrompt,
+      contentRegularPrompt: contentRegularPrompt.trim() || "Enter your prompt content here...",
+      contentJsonPrompt: null,
       projectId,
-      highlightColor,
+      highlightColor: null,
     });
     onClose();
-  };
-
-  const handleConvertToJson = async () => {
-    if (!contentRegularPrompt.trim()) return;
-    
-    setIsConverting(true);
-    try {
-      const response = await fetch("/api/convert-prompt", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: contentRegularPrompt }),
-      });
-      
-      if (response.ok) {
-        const data = await response.json();
-        setContentJsonPrompt(data.jsonPrompt);
-      }
-    } catch (error) {
-      console.error("Failed to convert prompt:", error);
-    } finally {
-      setIsConverting(false);
-    }
   };
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={prompt ? "Edit Prompt" : "Create Prompt"}
+      title={prompt ? "Edit Prompt" : "New Prompt"}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
@@ -109,63 +80,15 @@ export default function PromptForm({
 
         <div>
           <label className="block text-sm font-medium text-text-primary mb-1">
-            Project
-          </label>
-          <select
-            value={projectId}
-            onChange={(e) => setProjectId(e.target.value)}
-            className="input"
-          >
-            <option value="">Select a project</option>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-text-primary mb-1">
-            Regular Prompt
+            Initial Content (Optional)
           </label>
           <textarea
             value={contentRegularPrompt}
             onChange={(e) => setContentRegularPrompt(e.target.value)}
             className="textarea"
-            placeholder="Enter your prompt text"
-            rows={4}
+            placeholder="You can add content later in the editor..."
+            rows={3}
           />
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between mb-1">
-            <label className="block text-sm font-medium text-text-primary">
-              JSON Prompt (AI Converted)
-            </label>
-            <button
-              type="button"
-              onClick={handleConvertToJson}
-              disabled={isConverting || !contentRegularPrompt.trim()}
-              className="btn btn-secondary text-xs py-1 px-2 disabled:opacity-50"
-            >
-              {isConverting ? "Converting..." : "Convert to JSON"}
-            </button>
-          </div>
-          <textarea
-            value={contentJsonPrompt || ""}
-            onChange={(e) => setContentJsonPrompt(e.target.value || null)}
-            className="textarea font-mono text-xs"
-            placeholder="JSON format will appear here after conversion"
-            rows={4}
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-text-primary mb-2">
-            Highlight Color
-          </label>
-          <ColorPicker value={highlightColor} onChange={setHighlightColor} />
         </div>
 
         <div className="flex justify-end gap-3 pt-2">
