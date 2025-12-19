@@ -40,7 +40,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
     const body = await request.json();
-    const { name, description } = body;
+    const { name, description, icon } = body;
 
     if (!name || typeof name !== "string") {
       return NextResponse.json(
@@ -54,6 +54,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       data: {
         name,
         description: description || null,
+        icon: icon || null,
       },
     });
 

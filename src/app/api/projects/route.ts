@@ -26,7 +26,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { name, description } = body;
+    const { name, description, icon } = body;
 
     if (!name || typeof name !== "string") {
       return NextResponse.json(
@@ -39,6 +39,7 @@ export async function POST(request: NextRequest) {
       data: {
         name,
         description: description || null,
+        icon: icon || null,
       },
     });
 

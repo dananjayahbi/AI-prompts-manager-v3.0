@@ -15,6 +15,7 @@ model Project {
   id          String   @id @default(cuid())
   name        String
   description String?
+  icon        String   @default("Folder")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   prompts     Prompt[]

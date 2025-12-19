@@ -1,169 +1,207 @@
-"use client";
+'use client';
 
-import { Project } from "@/generated/prisma";
+import { useState } from 'react';
+import * as LucideIcons from 'lucide-react';
+import { LucideIcon } from 'lucide-react';
+import { Project } from '@/generated/prisma';
+import ProjectForm from '../shared/ProjectForm';
+
+// Helper to get icon component by name
+const getIconComponent = (iconName: string | null): LucideIcon => {
+  if (!iconName) return LucideIcons.Folder;
+  const IconComponent = (LucideIcons as unknown as Record<string, LucideIcon>)[iconName];
+  return IconComponent || LucideIcons.Folder;
+};
 
 interface SidebarProps {
   projects: Project[];
   selectedProjectId: string | null;
-  onSelectProject: (projectId: string | null) => void;
-  onCreateProject: () => void;
-  onEditProject: (project: Project) => void;
-  onDeleteProject: (projectId: string) => void;
+  onSelectProject: (projectId: string) => void;
+  onProjectCreated: () => void;
+  onProjectUpdated: () => void;
+  onProjectDeleted: () => void;
 }
 
 export default function Sidebar({
   projects,
   selectedProjectId,
   onSelectProject,
-  onCreateProject,
-  onEditProject,
-  onDeleteProject,
+  onProjectCreated,
+  onProjectUpdated,
+  onProjectDeleted,
 }: SidebarProps) {
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
+
+  const handleCreateProject = async (data: { name: string; description: string; icon: string }) => {
+    try {
+      const response = await fetch('/api/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+
+      if (response.ok) {
+        onProjectCreated();
+      }
+    } catch (error) {
+      console.error('Failed to create project:', error);
+    }
+  };
+
+  const handleEditProject = async (data: { name: string; description: string; icon: string }) => {
+    if (!editingProject) return;
+
+    try {
+      const response = await fetch(`/api/projects/${editingProject.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+
+      if (response.ok) {
+        setEditingProject(null);
+        onProjectUpdated();
+      }
+    } catch (error) {
+      console.error('Failed to update project:', error);
+    }
+  };
+
+  const handleDeleteProject = async (projectId: string) => {
+    if (!confirm('Are you sure you want to delete this project? All prompts in this project will also be deleted.')) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/projects/${projectId}`, {
+        method: 'DELETE',
+      });
+
+      if (response.ok) {
+        onProjectDeleted();
+      }
+    } catch (error) {
+      console.error('Failed to delete project:', error);
+    }
+  };
+
+  const openEditModal = (project: Project, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditingProject(project);
+  };
+
   return (
-    <aside className="w-56 h-screen bg-secondary-bg border-r border-border flex flex-col">
+    <div className="w-64 h-screen bg-primary-bg border-r border-border flex flex-col">
       {/* Header */}
       <div className="p-4 border-b border-border">
-        <h1 className="text-lg font-bold text-text-primary flex items-center gap-2">
-          <svg
-            className="w-5 h-5 text-accent"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
-            />
-          </svg>
+        <h1 className="text-xl font-bold text-text-primary flex items-center gap-2">
+          <LucideIcons.Sparkles className="w-6 h-6 text-accent" />
           AI Prompts
         </h1>
       </div>
 
-      {/* Projects List */}
+      {/* Projects Section */}
       <div className="flex-1 overflow-y-auto">
         <div className="p-3">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+            <span className="text-sm font-medium text-text-secondary uppercase tracking-wider">
               Projects
             </span>
             <button
-              onClick={onCreateProject}
-              className="p-1 hover:bg-primary-bg rounded transition-colors"
-              title="Create Project"
+              onClick={() => setIsCreateModalOpen(true)}
+              className="p-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white transition-colors"
+              title="Create New Project"
             >
-              <svg
-                className="w-4 h-4 text-text-muted hover:text-accent"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 4v16m8-8H4"
-                />
-              </svg>
+              <LucideIcons.Plus className="w-4 h-4" />
             </button>
           </div>
 
-          {/* Project Items */}
-          {projects.map((project) => (
-            <div
-              key={project.id}
-              className={`group flex items-center justify-between px-3 py-2 rounded-md mb-1 transition-colors cursor-pointer ${
-                selectedProjectId === project.id
-                  ? "bg-accent text-text-primary"
-                  : "text-text-primary hover:bg-primary-bg"
-              }`}
-            >
-              <button
-                onClick={() => onSelectProject(project.id)}
-                className="flex items-center gap-2 flex-1 text-left"
-              >
-                <svg
-                  className="w-4 h-4 flex-shrink-0"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"
-                  />
-                </svg>
-                <span className="text-sm truncate">{project.name}</span>
-              </button>
-
-              {/* Action Buttons */}
-              <div className="hidden group-hover:flex items-center gap-1">
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onEditProject(project);
-                  }}
-                  className="p-1 hover:bg-border rounded"
-                  title="Edit"
-                >
-                  <svg
-                    className="w-3 h-3"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-                    />
-                  </svg>
-                </button>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDeleteProject(project.id);
-                  }}
-                  className="p-1 hover:bg-danger rounded"
-                  title="Delete"
-                >
-                  <svg
-                    className="w-3 h-3"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                    />
-                  </svg>
-                </button>
-              </div>
-            </div>
-          ))}
-
-          {projects.length === 0 && (
-            <div className="text-center py-4">
-              <p className="text-sm text-text-muted mb-3">
-                No projects yet
+          {/* Project List */}
+          <div className="space-y-1">
+            {projects.length === 0 ? (
+              <p className="text-sm text-text-muted text-center py-4">
+                No projects yet. Create one to get started!
               </p>
-              <button
-                onClick={onCreateProject}
-                className="text-xs text-accent hover:text-accent-hover transition-colors"
-              >
-                + Create your first project
-              </button>
-            </div>
-          )}
+            ) : (
+              projects.map((project) => {
+                const IconComponent = getIconComponent(project.icon);
+                return (
+                  <div
+                    key={project.id}
+                    onClick={() => onSelectProject(project.id)}
+                    className={`group flex items-center gap-3 p-2.5 rounded-lg cursor-pointer transition-all ${
+                      selectedProjectId === project.id
+                        ? 'bg-accent text-white'
+                        : 'hover:bg-secondary-bg text-text-primary'
+                    }`}
+                  >
+                    <IconComponent className="w-5 h-5 shrink-0" />
+                    <span className="flex-1 truncate text-sm font-medium">{project.name}</span>
+                    
+                    {/* Action Buttons */}
+                    <div className={`flex items-center gap-1 ${
+                      selectedProjectId === project.id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                    } transition-opacity`}>
+                      <button
+                        onClick={(e) => openEditModal(project, e)}
+                        className={`p-1 rounded ${
+                          selectedProjectId === project.id
+                            ? 'hover:bg-white/20'
+                            : 'hover:bg-border'
+                        }`}
+                        title="Edit Project"
+                      >
+                        <LucideIcons.Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteProject(project.id);
+                        }}
+                        className={`p-1 rounded ${
+                          selectedProjectId === project.id
+                            ? 'hover:bg-white/20 text-white'
+                            : 'hover:bg-red-500/20 text-red-400'
+                        }`}
+                        title="Delete Project"
+                      >
+                        <LucideIcons.Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
         </div>
       </div>
-    </aside>
+
+      {/* Settings Navigation */}
+      <div className="p-3 border-t border-border">
+        <a
+          href="/settings"
+          className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-secondary-bg text-text-secondary hover:text-text-primary transition-colors"
+        >
+          <LucideIcons.Settings className="w-5 h-5" />
+          <span className="text-sm font-medium">Settings</span>
+        </a>
+      </div>
+
+      {/* Create Project Modal */}
+      <ProjectForm
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onSubmit={handleCreateProject}
+      />
+
+      {/* Edit Project Modal */}
+      <ProjectForm
+        isOpen={!!editingProject}
+        onClose={() => setEditingProject(null)}
+        onSubmit={handleEditProject}
+        project={editingProject}
+      />
+    </div>
   );
 }
