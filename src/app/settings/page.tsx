@@ -20,7 +20,9 @@ import {
   ToggleRight,
   MessageSquare,
   X,
-  Edit3
+  Edit3,
+  Plus,
+  Trash2
 } from 'lucide-react';
 
 // Setting keys
@@ -49,6 +51,11 @@ export default function SettingsPage() {
   // AI Models state
   const [aiModels, setAiModels] = useState<AIModel[]>([]);
   const [isLoadingModels, setIsLoadingModels] = useState(true);
+  const [showAddModelForm, setShowAddModelForm] = useState(false);
+  const [newModelName, setNewModelName] = useState('');
+  const [newModelId, setNewModelId] = useState('');
+  const [newModelDescription, setNewModelDescription] = useState('');
+  const [isAddingModel, setIsAddingModel] = useState(false);
   
   // System Prompt state
   const [systemPrompt, setSystemPrompt] = useState('');
@@ -184,6 +191,58 @@ export default function SettingsPage() {
       }
     } catch (error) {
       console.error('Failed to toggle model:', error);
+    }
+  }, []);
+
+  // Add a new AI model
+  const handleAddModel = async () => {
+    if (!newModelName.trim() || !newModelId.trim()) return;
+    
+    setIsAddingModel(true);
+    try {
+      const response = await fetch('/api/ai-models', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newModelName.trim(),
+          modelId: newModelId.trim(),
+          provider: 'gemini',
+          description: newModelDescription.trim() || null,
+          isActive: true,
+        }),
+      });
+
+      if (response.ok) {
+        const newModel = await response.json();
+        setAiModels(prev => [...prev, newModel]);
+        setNewModelName('');
+        setNewModelId('');
+        setNewModelDescription('');
+        setShowAddModelForm(false);
+      }
+    } catch (error) {
+      console.error('Failed to add model:', error);
+    } finally {
+      setIsAddingModel(false);
+    }
+  };
+
+  // Delete an AI model
+  const handleDeleteModel = useCallback(async (modelId: string) => {
+    if (!confirm('Are you sure you want to delete this model?')) return;
+    
+    try {
+      const response = await fetch('/api/ai-models', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: modelId }),
+      });
+
+      if (response.ok) {
+        setAiModels(prev => prev.filter(model => model.id !== modelId));
+      }
+    } catch (error) {
+      console.error('Failed to delete model:', error);
     }
   }, []);
 
@@ -400,14 +459,94 @@ export default function SettingsPage() {
 
             {/* AI Models Section */}
             <div className="bg-secondary-bg rounded-xl p-6 border border-border">
-              <div className="flex items-center gap-3 mb-4">
-                <Bot className="w-5 h-5 text-accent" />
-                <h2 className="text-lg font-semibold text-text-primary">AI Models</h2>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <Bot className="w-5 h-5 text-accent" />
+                  <h2 className="text-lg font-semibold text-text-primary">AI Models</h2>
+                </div>
+                <button
+                  onClick={() => setShowAddModelForm(!showAddModelForm)}
+                  className="btn btn-secondary text-sm flex items-center gap-2"
+                >
+                  <Plus className="w-4 h-4" />
+                  Add Model
+                </button>
               </div>
               
               <p className="text-sm text-text-secondary mb-4">
                 Manage which AI models are available for JSON prompt conversion. Toggle models on/off based on your needs.
               </p>
+
+              {/* Add Model Form */}
+              {showAddModelForm && (
+                <div className="mb-6 p-4 bg-primary-bg rounded-lg border border-border">
+                  <h3 className="text-sm font-medium text-text-primary mb-3">Add New Model</h3>
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs text-text-muted mb-1">Display Name *</label>
+                        <input
+                          type="text"
+                          value={newModelName}
+                          onChange={(e) => setNewModelName(e.target.value)}
+                          placeholder="e.g., Gemini 2.5 Flash"
+                          className="w-full px-3 py-2 bg-secondary-bg border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs text-text-muted mb-1">Model ID *</label>
+                        <input
+                          type="text"
+                          value={newModelId}
+                          onChange={(e) => setNewModelId(e.target.value)}
+                          placeholder="e.g., gemini-2.5-flash"
+                          className="w-full px-3 py-2 bg-secondary-bg border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent text-sm font-mono"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs text-text-muted mb-1">Description (optional)</label>
+                      <input
+                        type="text"
+                        value={newModelDescription}
+                        onChange={(e) => setNewModelDescription(e.target.value)}
+                        placeholder="e.g., Fast and efficient model"
+                        className="w-full px-3 py-2 bg-secondary-bg border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent text-sm"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2 pt-2">
+                      <button
+                        onClick={handleAddModel}
+                        disabled={!newModelName.trim() || !newModelId.trim() || isAddingModel}
+                        className="btn btn-primary text-sm flex items-center gap-2"
+                      >
+                        {isAddingModel ? (
+                          <>
+                            <span className="animate-spin">⏳</span>
+                            Adding...
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="w-4 h-4" />
+                            Add Model
+                          </>
+                        )}
+                      </button>
+                      <button
+                        onClick={() => {
+                          setShowAddModelForm(false);
+                          setNewModelName('');
+                          setNewModelId('');
+                          setNewModelDescription('');
+                        }}
+                        className="btn btn-secondary text-sm"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {isLoadingModels ? (
                 <div className="flex items-center justify-center py-8">
@@ -430,21 +569,33 @@ export default function SettingsPage() {
                           <span className="text-xs px-2 py-0.5 bg-secondary-bg rounded text-text-muted">
                             {model.provider}
                           </span>
+                          <span className="text-xs text-text-muted font-mono">
+                            {model.modelId}
+                          </span>
                         </div>
                         <p className="text-sm text-text-muted mt-1">
-                          {model.description || model.modelId}
+                          {model.description || 'No description'}
                         </p>
                       </div>
-                      <button
-                        onClick={() => handleToggleModel(model.id, model.isActive)}
-                        className="p-2 transition-colors"
-                      >
-                        {model.isActive ? (
-                          <ToggleRight className="w-8 h-8 text-accent" />
-                        ) : (
-                          <ToggleLeft className="w-8 h-8 text-text-muted" />
-                        )}
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => handleDeleteModel(model.id)}
+                          className="p-2 text-text-muted hover:text-red-400 transition-colors"
+                          title="Delete model"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleToggleModel(model.id, model.isActive)}
+                          className="p-2 transition-colors"
+                        >
+                          {model.isActive ? (
+                            <ToggleRight className="w-8 h-8 text-accent" />
+                          ) : (
+                            <ToggleLeft className="w-8 h-8 text-text-muted" />
+                          )}
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>

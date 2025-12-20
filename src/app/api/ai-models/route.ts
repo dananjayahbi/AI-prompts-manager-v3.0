@@ -1,58 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 
-// Default Gemini models
-const DEFAULT_MODELS = [
-  {
-    name: "Gemini 2.5 Flash",
-    modelId: "gemini-2.5-flash",
-    provider: "gemini",
-    description: "Fast and efficient for most tasks",
-    isActive: true,
-    order: 0,
-  },
-  {
-    name: "Gemini 2.0 Flash",
-    modelId: "gemini-2.0-flash",
-    provider: "gemini",
-    description: "Previous generation flash model",
-    isActive: true,
-    order: 1,
-  },
-  {
-    name: "Gemini 1.5 Flash",
-    modelId: "gemini-1.5-flash",
-    provider: "gemini",
-    description: "Lightweight and fast",
-    isActive: false,
-    order: 2,
-  },
-  {
-    name: "Gemini 1.5 Pro",
-    modelId: "gemini-1.5-pro",
-    provider: "gemini",
-    description: "More capable for complex tasks",
-    isActive: false,
-    order: 3,
-  },
-];
-
-// GET all AI models
-export async function GET() {
+// GET all AI models (from database only, no auto-seeding)
+export async function GET(request: NextRequest) {
   try {
-    let models = await prisma.aIModel.findMany({
+    const { searchParams } = new URL(request.url);
+    const activeOnly = searchParams.get("activeOnly") === "true";
+
+    const models = await prisma.aIModel.findMany({
+      where: activeOnly ? { isActive: true } : undefined,
       orderBy: { order: "asc" },
     });
-
-    // If no models exist, seed with defaults
-    if (models.length === 0) {
-      await prisma.aIModel.createMany({
-        data: DEFAULT_MODELS,
-      });
-      models = await prisma.aIModel.findMany({
-        orderBy: { order: "asc" },
-      });
-    }
 
     return NextResponse.json(models);
   } catch (error) {
@@ -77,6 +35,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Get the next order value
+    const lastModel = await prisma.aIModel.findFirst({
+      orderBy: { order: "desc" },
+    });
+    const nextOrder = (lastModel?.order ?? -1) + 1;
+
     const model = await prisma.aIModel.create({
       data: {
         name,
@@ -84,6 +48,7 @@ export async function POST(request: NextRequest) {
         provider: provider || "gemini",
         description,
         isActive: isActive !== false,
+        order: nextOrder,
       },
     });
 
@@ -135,8 +100,8 @@ export async function PUT(request: NextRequest) {
 // DELETE an AI model
 export async function DELETE(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url);
-    const id = searchParams.get("id");
+    const body = await request.json();
+    const { id } = body;
 
     if (!id) {
       return NextResponse.json(

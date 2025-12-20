@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { GoogleGenAI } from "@google/genai";
 import prisma from "@/lib/prisma";
 
 const DEFAULT_SYSTEM_PROMPT = `You are an AI assistant that converts natural language prompts into structured JSON format for AI agents.
@@ -49,7 +50,7 @@ Rules:
 
 export async function POST(request: NextRequest) {
   try {
-    const { prompt, apiKey, modelId } = await request.json();
+    const { prompt, apiKey, modelId, disableThinking, temperature } = await request.json();
 
     if (!prompt || typeof prompt !== "string") {
       return NextResponse.json(
@@ -67,13 +68,12 @@ export async function POST(request: NextRequest) {
 
     // Get model to use (default to gemini-2.5-flash)
     const model = modelId || "gemini-2.5-flash";
-    const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
     // Get system prompt from database, or use default
     let systemPrompt = DEFAULT_SYSTEM_PROMPT;
     try {
       const systemPromptSetting = await prisma.setting.findUnique({
-        where: { key: "json_conversion_system_prompt" },
+        where: { key: "SYSTEM_PROMPT" },
       });
       if (systemPromptSetting?.value) {
         systemPrompt = systemPromptSetting.value;
@@ -82,43 +82,43 @@ export async function POST(request: NextRequest) {
       console.error("Failed to fetch system prompt, using default:", e);
     }
 
-    const response = await fetch(`${GEMINI_API_URL}?key=${apiKey}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              {
-                text: `${systemPrompt}\n\nConvert this prompt to JSON:\n\n${prompt}`,
-              },
-            ],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.7,
-          topP: 0.8,
-          topK: 40,
-          maxOutputTokens: 8192,
-        },
-      }),
-    });
+    // Initialize the Google GenAI client
+    const ai = new GoogleGenAI({ apiKey });
 
-    if (!response.ok) {
-      const errorData = await response.json();
-      console.error("Gemini API error:", errorData);
-      return NextResponse.json(
-        { error: errorData.error?.message || "Failed to generate JSON prompt" },
-        { status: response.status }
-      );
+    // Build generation config
+    type GenerationConfig = {
+      temperature?: number;
+      maxOutputTokens: number;
+      thinkingConfig?: {
+        thinkingBudget: number;
+      };
+    };
+
+    const config: GenerationConfig = {
+      temperature: temperature ?? 0.7,
+      maxOutputTokens: 8192,
+    };
+
+    // Disable thinking for 2.5 models if requested (reduces latency and token usage)
+    const is25Model = model.includes("2.5");
+    if (is25Model && disableThinking) {
+      config.thinkingConfig = {
+        thinkingBudget: 0,
+      };
     }
 
-    const data = await response.json();
-    
-    // Extract the generated text from the response
-    const generatedText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    // Generate content using the SDK
+    const response = await ai.models.generateContent({
+      model: model,
+      contents: `Convert this prompt to JSON:\n\n${prompt}`,
+      config: {
+        systemInstruction: systemPrompt,
+        ...config,
+      },
+    });
+
+    // Get the generated text
+    const generatedText = response.text;
 
     if (!generatedText) {
       return NextResponse.json(
@@ -159,8 +159,9 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error("Failed to convert prompt to JSON:", error);
+    const errorMessage = error instanceof Error ? error.message : "Failed to convert prompt to JSON";
     return NextResponse.json(
-      { error: "Failed to convert prompt to JSON" },
+      { error: errorMessage },
       { status: 500 }
     );
   }
