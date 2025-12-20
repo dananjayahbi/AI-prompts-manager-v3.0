@@ -10,6 +10,7 @@ import CommandPalette from "@/components/ui/CommandPalette";
 import PromptHistory from "@/components/ui/PromptHistory";
 import TrashModal from "@/components/ui/TrashModal";
 import JsonPromptModal from "@/components/ui/JsonPromptModal";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 import { Copy, Check, Terminal, History, Trash2, Sparkles, Loader2 } from "lucide-react";
 
 type PromptWithProject = Prompt & { project?: Project };
@@ -49,6 +50,21 @@ export default function Home() {
   const [isTrashOpen, setIsTrashOpen] = useState(false);
   const [isJsonModalOpen, setIsJsonModalOpen] = useState(false);
   const [editingPrompt, setEditingPrompt] = useState<PromptWithProject | null>(null);
+
+  // Delete confirmation modal state
+  const [deleteConfirmation, setDeleteConfirmation] = useState<{
+    isOpen: boolean;
+    type: "prompt" | null;
+    id: string | null;
+    title: string;
+    isDeleting: boolean;
+  }>({
+    isOpen: false,
+    type: null,
+    id: null,
+    title: "",
+    isDeleting: false,
+  });
 
   // Get selected prompt
   const selectedPrompt = prompts.find((p) => p.id === selectedPromptId);
@@ -297,24 +313,50 @@ export default function Home() {
     }
   };
 
-  const handleDeletePrompt = async (promptId: string) => {
-    if (!confirm("Are you sure you want to delete this prompt?")) {
-      return;
-    }
+  // Show delete confirmation modal for prompt
+  const showDeletePromptConfirmation = (promptId: string) => {
+    const prompt = prompts.find((p) => p.id === promptId);
+    setDeleteConfirmation({
+      isOpen: true,
+      type: "prompt",
+      id: promptId,
+      title: prompt?.title || "this prompt",
+      isDeleting: false,
+    });
+  };
+
+  // Handle actual deletion after confirmation
+  const handleConfirmDelete = async () => {
+    if (!deleteConfirmation.id) return;
+
+    setDeleteConfirmation((prev) => ({ ...prev, isDeleting: true }));
 
     try {
-      const response = await fetch(`/api/prompts/${promptId}`, {
+      const response = await fetch(`/api/prompts/${deleteConfirmation.id}`, {
         method: "DELETE",
       });
       if (response.ok) {
-        if (selectedPromptId === promptId) {
+        if (selectedPromptId === deleteConfirmation.id) {
           setSelectedPromptId(null);
         }
         fetchPrompts(false);
+        setDeleteConfirmation({
+          isOpen: false,
+          type: null,
+          id: null,
+          title: "",
+          isDeleting: false,
+        });
       }
     } catch (error) {
       console.error("Failed to delete prompt:", error);
+      setDeleteConfirmation((prev) => ({ ...prev, isDeleting: false }));
     }
+  };
+
+  // Legacy function for compatibility (redirects to modal)
+  const handleDeletePrompt = (promptId: string) => {
+    showDeletePromptConfirmation(promptId);
   };
 
   const handleToggleFavorite = async (promptId: string, isFavorite: boolean) => {
@@ -563,6 +605,27 @@ export default function Home() {
           setEditingContent(jsonPrompt);
           setHasUnsavedChanges(true);
         }}
+      />
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmModal
+        isOpen={deleteConfirmation.isOpen}
+        onClose={() =>
+          setDeleteConfirmation({
+            isOpen: false,
+            type: null,
+            id: null,
+            title: "",
+            isDeleting: false,
+          })
+        }
+        onConfirm={handleConfirmDelete}
+        title="Delete Prompt"
+        message={`Are you sure you want to delete "${deleteConfirmation.title}"? This action cannot be undone.`}
+        confirmText="Delete"
+        cancelText="Cancel"
+        variant="danger"
+        isLoading={deleteConfirmation.isDeleting}
       />
     </div>
   );

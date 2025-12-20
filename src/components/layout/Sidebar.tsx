@@ -5,6 +5,7 @@ import * as LucideIcons from 'lucide-react';
 import { Project } from '@/generated/prisma';
 import ProjectForm from '../shared/ProjectForm';
 import { SidebarSkeleton } from '../ui/Skeleton';
+import ConfirmModal from '../ui/ConfirmModal';
 import {
   DndContext,
   closestCenter,
@@ -47,6 +48,17 @@ export default function Sidebar({
 }: SidebarProps) {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
+  
+  // Delete confirmation state
+  const [deleteConfirmation, setDeleteConfirmation] = useState<{
+    isOpen: boolean;
+    project: Project | null;
+    isDeleting: boolean;
+  }>({
+    isOpen: false,
+    project: null,
+    isDeleting: false,
+  });
 
   // DnD sensors
   const sensors = useSensors(
@@ -125,21 +137,46 @@ export default function Sidebar({
     }
   };
 
-  const handleDeleteProject = async (projectId: string) => {
-    if (!confirm('Are you sure you want to delete this project? All prompts in this project will also be deleted.')) {
-      return;
-    }
+  // Show delete confirmation modal
+  const showDeleteConfirmation = (project: Project, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setDeleteConfirmation({
+      isOpen: true,
+      project,
+      isDeleting: false,
+    });
+  };
+
+  // Handle actual deletion after confirmation
+  const handleConfirmDelete = async () => {
+    if (!deleteConfirmation.project) return;
+
+    setDeleteConfirmation((prev) => ({ ...prev, isDeleting: true }));
 
     try {
-      const response = await fetch(`/api/projects/${projectId}`, {
+      const response = await fetch(`/api/projects/${deleteConfirmation.project.id}`, {
         method: 'DELETE',
       });
 
       if (response.ok) {
+        setDeleteConfirmation({
+          isOpen: false,
+          project: null,
+          isDeleting: false,
+        });
         onProjectDeleted();
       }
     } catch (error) {
       console.error('Failed to delete project:', error);
+      setDeleteConfirmation((prev) => ({ ...prev, isDeleting: false }));
+    }
+  };
+
+  // Legacy function for compatibility
+  const handleDeleteProject = (projectId: string) => {
+    const project = projects.find((p) => p.id === projectId);
+    if (project) {
+      showDeleteConfirmation(project, { stopPropagation: () => {} } as React.MouseEvent);
     }
   };
 
@@ -199,10 +236,7 @@ export default function Sidebar({
                       isSelected={selectedProjectId === project.id}
                       onSelect={() => onSelectProject(project.id)}
                       onEdit={(e) => openEditModal(project, e)}
-                      onDelete={(e) => {
-                        e.stopPropagation();
-                        handleDeleteProject(project.id);
-                      }}
+                      onDelete={(e) => showDeleteConfirmation(project, e)}
                     />
                   ))}
                 </SortableContext>
@@ -245,6 +279,25 @@ export default function Sidebar({
         onClose={() => setEditingProject(null)}
         onSubmit={handleEditProject}
         project={editingProject}
+      />
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmModal
+        isOpen={deleteConfirmation.isOpen}
+        onClose={() =>
+          setDeleteConfirmation({
+            isOpen: false,
+            project: null,
+            isDeleting: false,
+          })
+        }
+        onConfirm={handleConfirmDelete}
+        title="Delete Project"
+        message={`Are you sure you want to delete "${deleteConfirmation.project?.name || 'this project'}"? All prompts in this project will also be deleted. This action cannot be undone.`}
+        confirmText="Delete Project"
+        cancelText="Cancel"
+        variant="danger"
+        isLoading={deleteConfirmation.isDeleting}
       />
     </div>
   );

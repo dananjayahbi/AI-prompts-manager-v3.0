@@ -7,6 +7,7 @@ import {
   Settings as SettingsIcon, 
   Check, 
 } from 'lucide-react';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 import {
   AIModel,
   SETTING_KEYS,
@@ -65,6 +66,17 @@ export default function SettingsPage() {
   const [isImporting, setIsImporting] = useState(false);
   const [importResult, setImportResult] = useState<{ success: boolean; message: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Delete confirmation state
+  const [deleteModelConfirmation, setDeleteModelConfirmation] = useState<{
+    isOpen: boolean;
+    model: AIModel | null;
+    isDeleting: boolean;
+  }>({
+    isOpen: false,
+    model: null,
+    isDeleting: false,
+  });
 
   // Fetch current settings
   useEffect(() => {
@@ -248,24 +260,49 @@ export default function SettingsPage() {
     }
   };
 
-  // Delete an AI model
-  const handleDeleteModel = useCallback(async (modelId: string) => {
-    if (!confirm('Are you sure you want to delete this model?')) return;
+  // Show delete confirmation modal
+  const showDeleteModelConfirmation = useCallback((modelId: string) => {
+    const model = aiModels.find((m) => m.id === modelId);
+    if (model) {
+      setDeleteModelConfirmation({
+        isOpen: true,
+        model,
+        isDeleting: false,
+      });
+    }
+  }, [aiModels]);
+
+  // Handle actual model deletion after confirmation
+  const handleConfirmDeleteModel = useCallback(async () => {
+    if (!deleteModelConfirmation.model) return;
+
+    setDeleteModelConfirmation((prev) => ({ ...prev, isDeleting: true }));
     
     try {
       const response = await fetch('/api/ai-models', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: modelId }),
+        body: JSON.stringify({ id: deleteModelConfirmation.model.id }),
       });
 
       if (response.ok) {
-        setAiModels(prev => prev.filter(model => model.id !== modelId));
+        setAiModels(prev => prev.filter(model => model.id !== deleteModelConfirmation.model?.id));
+        setDeleteModelConfirmation({
+          isOpen: false,
+          model: null,
+          isDeleting: false,
+        });
       }
     } catch (error) {
       console.error('Failed to delete model:', error);
+      setDeleteModelConfirmation((prev) => ({ ...prev, isDeleting: false }));
     }
-  }, []);
+  }, [deleteModelConfirmation.model]);
+
+  // Legacy function for compatibility
+  const handleDeleteModel = useCallback((modelId: string) => {
+    showDeleteModelConfirmation(modelId);
+  }, [showDeleteModelConfirmation]);
 
   // Open edit model modal
   const openEditModelModal = (model: AIModel) => {
@@ -557,6 +594,25 @@ export default function SettingsPage() {
         isSavingModel={isSavingModel}
         onClose={() => setEditingModel(null)}
         onSave={handleSaveEditedModel}
+      />
+
+      {/* Delete Model Confirmation Modal */}
+      <ConfirmModal
+        isOpen={deleteModelConfirmation.isOpen}
+        onClose={() =>
+          setDeleteModelConfirmation({
+            isOpen: false,
+            model: null,
+            isDeleting: false,
+          })
+        }
+        onConfirm={handleConfirmDeleteModel}
+        title="Delete AI Model"
+        message={`Are you sure you want to delete "${deleteModelConfirmation.model?.name || 'this model'}"? This action cannot be undone.`}
+        confirmText="Delete Model"
+        cancelText="Cancel"
+        variant="danger"
+        isLoading={deleteModelConfirmation.isDeleting}
       />
     </div>
   );
