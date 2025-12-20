@@ -99,7 +99,7 @@ export default function Sidebar({
       <div className="p-4 border-b border-border">
         <h1 className="text-xl font-bold text-text-primary flex items-center gap-2">
           <LucideIcons.Sparkles className="w-6 h-6 text-accent" />
-          AI Prompts
+          AI Prompts Manager
         </h1>
       </div>
 
