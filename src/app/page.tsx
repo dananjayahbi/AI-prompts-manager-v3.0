@@ -6,6 +6,7 @@ import Sidebar from "@/components/layout/Sidebar";
 import PromptsPanel from "@/components/layout/PromptsPanel";
 import PromptEditor from "@/components/layout/PromptEditor";
 import PromptForm from "@/components/shared/PromptForm";
+import CommandPalette from "@/components/ui/CommandPalette";
 import { Copy, Check, Terminal } from "lucide-react";
 
 type PromptWithProject = Prompt & { project?: Project };
@@ -19,6 +20,7 @@ const GLOBAL_COMMAND_KEY = "global_command";
 export default function Home() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [prompts, setPrompts] = useState<PromptWithProject[]>([]);
+  const [allPrompts, setAllPrompts] = useState<PromptWithProject[]>([]); // For command palette
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [selectedPromptId, setSelectedPromptId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -56,6 +58,19 @@ export default function Home() {
     }
   }, []);
 
+  // Fetch all prompts for command palette
+  const fetchAllPrompts = useCallback(async () => {
+    try {
+      const response = await fetch("/api/prompts");
+      if (response.ok) {
+        const data = await response.json();
+        setAllPrompts(data);
+      }
+    } catch (error) {
+      console.error("Failed to fetch all prompts:", error);
+    }
+  }, []);
+
   // Fetch prompts for selected project
   const fetchPrompts = useCallback(async () => {
     if (!selectedProjectId) {
@@ -68,6 +83,12 @@ export default function Home() {
       if (response.ok) {
         const data = await response.json();
         setPrompts(data);
+      }
+      // Also refresh all prompts for command palette
+      const allResponse = await fetch("/api/prompts");
+      if (allResponse.ok) {
+        const allData = await allResponse.json();
+        setAllPrompts(allData);
       }
     } catch (error) {
       console.error("Failed to fetch prompts:", error);
@@ -91,11 +112,11 @@ export default function Home() {
   useEffect(() => {
     const loadData = async () => {
       setIsLoading(true);
-      await Promise.all([fetchProjects(), fetchGlobalCommand()]);
+      await Promise.all([fetchProjects(), fetchGlobalCommand(), fetchAllPrompts()]);
       setIsLoading(false);
     };
     loadData();
-  }, [fetchProjects, fetchGlobalCommand]);
+  }, [fetchProjects, fetchGlobalCommand, fetchAllPrompts]);
 
   // Refresh global command when window gets focus (user might have updated it in settings)
   useEffect(() => {
@@ -405,6 +426,22 @@ export default function Home() {
         prompt={null}
         projects={projects}
         selectedProjectId={selectedProjectId}
+      />
+
+      {/* Command Palette */}
+      <CommandPalette
+        projects={projects.map(p => ({
+          ...p,
+          prompts: allPrompts.filter(pr => pr.projectId === p.id)
+        }))}
+        onSelectProject={setSelectedProjectId}
+        onSelectPrompt={(projectId, promptId) => {
+          setSelectedProjectId(projectId);
+          setTimeout(() => setSelectedPromptId(promptId), 100);
+        }}
+        onNewPrompt={handleCreatePrompt}
+        onSave={handleSaveAll}
+        onCopy={handleCopyToClipboard}
       />
     </div>
   );

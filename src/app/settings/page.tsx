@@ -1,8 +1,17 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Settings as SettingsIcon, Terminal, Save, Check } from 'lucide-react';
+import { 
+  ArrowLeft, 
+  Settings as SettingsIcon, 
+  Terminal, 
+  Check, 
+  Download, 
+  Upload,
+  FileJson,
+  AlertCircle
+} from 'lucide-react';
 
 // Setting keys
 const GLOBAL_COMMAND_KEY = "global_command";
@@ -12,6 +21,12 @@ export default function SettingsPage() {
   const [originalCommand, setOriginalCommand] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
+  
+  // Import/Export states
+  const [isExporting, setIsExporting] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [importResult, setImportResult] = useState<{ success: boolean; message: string } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch current global command
   useEffect(() => {
@@ -54,6 +69,82 @@ export default function SettingsPage() {
       console.error('Failed to save settings:', error);
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  // Export functionality
+  const handleExport = async () => {
+    setIsExporting(true);
+    try {
+      const response = await fetch('/api/export');
+      if (response.ok) {
+        const data = await response.json();
+        
+        // Create and download file
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ai-prompts-backup-${new Date().toISOString().split('T')[0]}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+    } catch (error) {
+      console.error('Failed to export:', error);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  // Import functionality
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsImporting(true);
+    setImportResult(null);
+
+    try {
+      const text = await file.text();
+      const importData = JSON.parse(text);
+
+      const response = await fetch('/api/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(importData),
+      });
+
+      const result = await response.json();
+
+      if (response.ok) {
+        setImportResult({
+          success: true,
+          message: result.message || `Imported ${result.projectsImported} projects and ${result.promptsImported} prompts.`,
+        });
+      } else {
+        setImportResult({
+          success: false,
+          message: result.error || 'Import failed',
+        });
+      }
+    } catch (error) {
+      console.error('Failed to import:', error);
+      setImportResult({
+        success: false,
+        message: 'Invalid JSON file or import error',
+      });
+    } finally {
+      setIsImporting(false);
+      // Reset file input
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     }
   };
 
@@ -132,12 +223,108 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        {/* Future Settings Placeholder */}
-        <div className="bg-secondary-bg rounded-xl p-6 border border-border opacity-50">
-          <h2 className="text-lg font-semibold text-text-primary mb-2">More Settings</h2>
-          <p className="text-sm text-text-secondary">
-            Additional settings will be available here in future updates.
+        {/* Import/Export Section */}
+        <div className="bg-secondary-bg rounded-xl p-6 border border-border">
+          <div className="flex items-center gap-3 mb-4">
+            <FileJson className="w-5 h-5 text-accent" />
+            <h2 className="text-lg font-semibold text-text-primary">Import / Export</h2>
+          </div>
+          
+          <p className="text-sm text-text-secondary mb-6">
+            Backup all your projects, prompts, and settings to a JSON file, or restore from a previous backup.
           </p>
+
+          <div className="flex flex-wrap gap-4">
+            {/* Export Button */}
+            <button
+              onClick={handleExport}
+              disabled={isExporting}
+              className="btn btn-primary flex items-center gap-2"
+            >
+              <Download className="w-4 h-4" />
+              {isExporting ? 'Exporting...' : 'Export All Data'}
+            </button>
+
+            {/* Import Button */}
+            <button
+              onClick={handleImportClick}
+              disabled={isImporting}
+              className="btn btn-secondary flex items-center gap-2"
+            >
+              <Upload className="w-4 h-4" />
+              {isImporting ? 'Importing...' : 'Import from File'}
+            </button>
+
+            {/* Hidden file input */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+          </div>
+
+          {/* Import Result Message */}
+          {importResult && (
+            <div className={`mt-4 p-4 rounded-lg flex items-start gap-3 ${
+              importResult.success 
+                ? 'bg-green-500/10 border border-green-500/30' 
+                : 'bg-red-500/10 border border-red-500/30'
+            }`}>
+              {importResult.success ? (
+                <Check className="w-5 h-5 text-green-400 shrink-0 mt-0.5" />
+              ) : (
+                <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+              )}
+              <p className={`text-sm ${importResult.success ? 'text-green-300' : 'text-red-300'}`}>
+                {importResult.message}
+              </p>
+            </div>
+          )}
+
+          <p className="text-xs text-text-muted mt-4">
+            Note: Importing will merge data with existing entries. Projects with the same name will be updated.
+          </p>
+        </div>
+
+        {/* Keyboard Shortcuts Info */}
+        <div className="bg-secondary-bg rounded-xl p-6 border border-border">
+          <div className="flex items-center gap-3 mb-4">
+            <span className="text-accent text-lg">⌨️</span>
+            <h2 className="text-lg font-semibold text-text-primary">Keyboard Shortcuts</h2>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-text-secondary">Open Command Palette</span>
+                <kbd className="px-2 py-1 bg-primary-bg rounded text-xs text-text-primary font-mono">Ctrl + K</kbd>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-text-secondary">Save Current Prompt</span>
+                <kbd className="px-2 py-1 bg-primary-bg rounded text-xs text-text-primary font-mono">Ctrl + S</kbd>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-text-secondary">Copy Prompt</span>
+                <kbd className="px-2 py-1 bg-primary-bg rounded text-xs text-text-primary font-mono">Ctrl + Shift + C</kbd>
+              </div>
+            </div>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-text-secondary">New Prompt</span>
+                <kbd className="px-2 py-1 bg-primary-bg rounded text-xs text-text-primary font-mono">Ctrl + N</kbd>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-text-secondary">Go to Settings</span>
+                <kbd className="px-2 py-1 bg-primary-bg rounded text-xs text-text-primary font-mono">Ctrl + ,</kbd>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-text-secondary">Close Modal / Palette</span>
+                <kbd className="px-2 py-1 bg-primary-bg rounded text-xs text-text-primary font-mono">Escape</kbd>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
