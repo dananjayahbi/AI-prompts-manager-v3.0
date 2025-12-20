@@ -6,12 +6,15 @@ import Sidebar from "@/components/layout/Sidebar";
 import PromptsPanel from "@/components/layout/PromptsPanel";
 import PromptEditor from "@/components/layout/PromptEditor";
 import PromptForm from "@/components/shared/PromptForm";
-import { Copy, Check } from "lucide-react";
+import { Copy, Check, Terminal } from "lucide-react";
 
 type PromptWithProject = Prompt & { project?: Project };
 
 // Auto-save interval in milliseconds (2 minutes)
 const AUTO_SAVE_INTERVAL = 2 * 60 * 1000;
+
+// Setting keys
+const GLOBAL_COMMAND_KEY = "global_command";
 
 export default function Home() {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -21,6 +24,10 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(true);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
+  const [isGlobalCommandCopied, setIsGlobalCommandCopied] = useState(false);
+  
+  // Global command state
+  const [globalCommand, setGlobalCommand] = useState<string>("");
 
   // Auto-save ref to track if save is in progress
   const isSavingRef = useRef(false);
@@ -67,15 +74,37 @@ export default function Home() {
     }
   }, [selectedProjectId]);
 
+  // Fetch global command setting
+  const fetchGlobalCommand = useCallback(async () => {
+    try {
+      const response = await fetch(`/api/settings?key=${GLOBAL_COMMAND_KEY}`);
+      if (response.ok) {
+        const data = await response.json();
+        setGlobalCommand(data.value || "");
+      }
+    } catch (error) {
+      console.error("Failed to fetch global command:", error);
+    }
+  }, []);
+
   // Initial data load
   useEffect(() => {
     const loadData = async () => {
       setIsLoading(true);
-      await fetchProjects();
+      await Promise.all([fetchProjects(), fetchGlobalCommand()]);
       setIsLoading(false);
     };
     loadData();
-  }, [fetchProjects]);
+  }, [fetchProjects, fetchGlobalCommand]);
+
+  // Refresh global command when window gets focus (user might have updated it in settings)
+  useEffect(() => {
+    const handleFocus = () => {
+      fetchGlobalCommand();
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [fetchGlobalCommand]);
 
   // Fetch prompts when project changes
   useEffect(() => {
@@ -162,6 +191,19 @@ export default function Home() {
       setTimeout(() => setIsCopied(false), 2000);
     } catch (error) {
       console.error("Failed to copy to clipboard:", error);
+    }
+  };
+
+  // Copy global command to clipboard
+  const handleCopyGlobalCommand = async () => {
+    if (!globalCommand) return;
+    
+    try {
+      await navigator.clipboard.writeText(globalCommand);
+      setIsGlobalCommandCopied(true);
+      setTimeout(() => setIsGlobalCommandCopied(false), 2000);
+    } catch (error) {
+      console.error("Failed to copy global command:", error);
     }
   };
 
@@ -259,6 +301,27 @@ export default function Home() {
 
       {/* Main Content - Prompt Editor */}
       <main className="flex-1 flex flex-col h-full overflow-hidden">
+        {/* Global Command Bar */}
+        {globalCommand && (
+          <div className="flex items-center gap-3 px-6 py-2 bg-accent/10 border-b border-accent/30">
+            <Terminal className="w-4 h-4 text-accent shrink-0" />
+            <code className="flex-1 text-sm text-text-primary font-mono truncate">
+              {globalCommand}
+            </code>
+            <button
+              onClick={handleCopyGlobalCommand}
+              className="p-1.5 rounded hover:bg-accent/20 text-accent transition-colors shrink-0"
+              title="Copy command to clipboard"
+            >
+              {isGlobalCommandCopied ? (
+                <Check className="w-4 h-4" />
+              ) : (
+                <Copy className="w-4 h-4" />
+              )}
+            </button>
+          </div>
+        )}
+
         {/* Header with Save Button */}
         <header className="flex items-center justify-between px-6 py-3 bg-secondary-bg border-b border-border">
           <div className="flex items-center gap-2">
