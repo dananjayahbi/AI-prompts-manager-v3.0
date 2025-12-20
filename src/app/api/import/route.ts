@@ -57,8 +57,8 @@ export async function POST(request: NextRequest) {
       const project = await prisma.project.create({
         data: {
           name: projectData.name,
-          description: projectData.description,
-          icon: projectData.icon,
+          description: projectData.description ?? undefined,
+          icon: projectData.icon ?? undefined,
         },
       });
       projectsImported++;
@@ -69,10 +69,10 @@ export async function POST(request: NextRequest) {
           await prisma.prompt.create({
             data: {
               title: promptData.title,
-              contentRegularPrompt: promptData.contentRegularPrompt,
-              contentJsonPrompt: promptData.contentJsonPrompt,
+              contentRegularPrompt: promptData.contentRegularPrompt ?? "Enter your prompt content here...",
+              contentJsonPrompt: promptData.contentJsonPrompt ?? undefined,
               isFavorite: promptData.isFavorite || false,
-              highlightColor: promptData.highlightColor,
+              highlightColor: promptData.highlightColor ?? undefined,
               projectId: project.id,
             },
           });
