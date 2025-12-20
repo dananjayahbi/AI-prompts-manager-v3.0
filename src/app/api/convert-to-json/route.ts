@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import prisma from "@/lib/prisma";
 
-const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
-
-const SYSTEM_PROMPT = `You are an AI assistant that converts natural language prompts into structured JSON format for AI agents.
+const DEFAULT_SYSTEM_PROMPT = `You are an AI assistant that converts natural language prompts into structured JSON format for AI agents.
 
 Given a natural language prompt, convert it to a structured JSON object that an AI agent can better understand and execute.
 
@@ -50,7 +49,7 @@ Rules:
 
 export async function POST(request: NextRequest) {
   try {
-    const { prompt, apiKey } = await request.json();
+    const { prompt, apiKey, modelId } = await request.json();
 
     if (!prompt || typeof prompt !== "string") {
       return NextResponse.json(
@@ -66,6 +65,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Get model to use (default to gemini-2.5-flash)
+    const model = modelId || "gemini-2.5-flash";
+    const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
+    // Get system prompt from database, or use default
+    let systemPrompt = DEFAULT_SYSTEM_PROMPT;
+    try {
+      const systemPromptSetting = await prisma.setting.findUnique({
+        where: { key: "json_conversion_system_prompt" },
+      });
+      if (systemPromptSetting?.value) {
+        systemPrompt = systemPromptSetting.value;
+      }
+    } catch (e) {
+      console.error("Failed to fetch system prompt, using default:", e);
+    }
+
     const response = await fetch(`${GEMINI_API_URL}?key=${apiKey}`, {
       method: "POST",
       headers: {
@@ -76,7 +92,7 @@ export async function POST(request: NextRequest) {
           {
             parts: [
               {
-                text: `${SYSTEM_PROMPT}\n\nConvert this prompt to JSON:\n\n${prompt}`,
+                text: `${systemPrompt}\n\nConvert this prompt to JSON:\n\n${prompt}`,
               },
             ],
           },

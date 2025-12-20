@@ -66,3 +66,16 @@ model Setting {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+// AIModel model - stores available AI models for text generation
+model AIModel {
+  id          String   @id @default(cuid())
+  name        String
+  modelId     String   @unique @map("model_id")
+  provider    String   @default("gemini")
+  isActive    Boolean  @default(true) @map("is_active")
+  description String?
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

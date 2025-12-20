@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Editor from "@monaco-editor/react";
+import { Code2, FileText } from "lucide-react";
 
 interface PromptEditorProps {
   content: string;
@@ -9,6 +10,8 @@ interface PromptEditorProps {
   isLoading: boolean;
   hasProject: boolean;
   hasPrompt: boolean;
+  forceMonaco?: boolean;
+  onModeChange?: (isMonaco: boolean) => void;
 }
 
 // Helper to detect if content is JSON
@@ -30,8 +33,31 @@ export default function PromptEditor({
   isLoading,
   hasProject,
   hasPrompt,
+  forceMonaco = false,
+  onModeChange,
 }: PromptEditorProps) {
   const isJson = useMemo(() => isJsonContent(content), [content]);
+  const [useMonaco, setUseMonaco] = useState(forceMonaco || isJson);
+
+  // Update mode when content changes to JSON or when forceMonaco changes
+  useEffect(() => {
+    if (forceMonaco) {
+      setUseMonaco(true);
+    }
+  }, [forceMonaco]);
+
+  // Auto-detect JSON when content changes
+  useEffect(() => {
+    if (isJson && !useMonaco) {
+      setUseMonaco(true);
+    }
+  }, [isJson, useMonaco]);
+
+  const toggleMode = () => {
+    const newMode = !useMonaco;
+    setUseMonaco(newMode);
+    onModeChange?.(newMode);
+  };
 
   if (isLoading) {
     return (
@@ -100,11 +126,31 @@ export default function PromptEditor({
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-primary-bg overflow-hidden">
-      {isJson ? (
+    <div className="flex-1 flex flex-col bg-primary-bg overflow-hidden relative">
+      {/* Mode Toggle Button */}
+      <button
+        onClick={toggleMode}
+        className="absolute top-3 right-3 z-10 flex items-center gap-2 px-3 py-1.5 bg-secondary-bg rounded-lg border border-border text-sm text-text-secondary hover:text-text-primary hover:border-accent transition-colors"
+        title={useMonaco ? "Switch to Plain Text Editor" : "Switch to Code Editor"}
+      >
+        {useMonaco ? (
+          <>
+            <FileText className="w-4 h-4" />
+            Plain Text
+          </>
+        ) : (
+          <>
+            <Code2 className="w-4 h-4" />
+            Code Editor
+          </>
+        )}
+      </button>
+
+      {useMonaco ? (
         <Editor
           height="100%"
-          defaultLanguage="json"
+          defaultLanguage={isJson ? "json" : "plaintext"}
+          language={isJson ? "json" : "plaintext"}
           value={content}
           onChange={handleEditorChange}
           theme="vs-dark"
