@@ -44,6 +44,7 @@ export default function Home() {
   const [isPromptModalOpen, setIsPromptModalOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isTrashOpen, setIsTrashOpen] = useState(false);
+  const [editingPrompt, setEditingPrompt] = useState<PromptWithProject | null>(null);
 
   // Get selected prompt
   const selectedPrompt = prompts.find((p) => p.id === selectedPromptId);
@@ -234,6 +235,12 @@ export default function Home() {
 
   // Prompt handlers
   const handleCreatePrompt = () => {
+    setEditingPrompt(null);
+    setIsPromptModalOpen(true);
+  };
+
+  const handleEditPromptDetails = (prompt: PromptWithProject) => {
+    setEditingPrompt(prompt);
     setIsPromptModalOpen(true);
   };
 
@@ -245,18 +252,35 @@ export default function Home() {
     highlightColor: string | null;
   }) => {
     try {
-      const response = await fetch("/api/prompts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (response.ok) {
-        const newPrompt = await response.json();
-        await fetchPrompts();
-        setSelectedPromptId(newPrompt.id);
+      if (editingPrompt) {
+        // Update existing prompt
+        const response = await fetch(`/api/prompts/${editingPrompt.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: data.title,
+            highlightColor: data.highlightColor,
+          }),
+        });
+        if (response.ok) {
+          await fetchPrompts();
+          setEditingPrompt(null);
+        }
+      } else {
+        // Create new prompt
+        const response = await fetch("/api/prompts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        if (response.ok) {
+          const newPrompt = await response.json();
+          await fetchPrompts();
+          setSelectedPromptId(newPrompt.id);
+        }
       }
     } catch (error) {
-      console.error("Failed to create prompt:", error);
+      console.error("Failed to save prompt:", error);
     }
   };
 
@@ -322,6 +346,7 @@ export default function Home() {
           onCreatePrompt={handleCreatePrompt}
           onDeletePrompt={handleDeletePrompt}
           onToggleFavorite={handleToggleFavorite}
+          onEditPrompt={handleEditPromptDetails}
         />
       )}
 
@@ -437,9 +462,12 @@ export default function Home() {
       {/* Modals */}
       <PromptForm
         isOpen={isPromptModalOpen}
-        onClose={() => setIsPromptModalOpen(false)}
+        onClose={() => {
+          setIsPromptModalOpen(false);
+          setEditingPrompt(null);
+        }}
         onSubmit={handlePromptSubmit}
-        prompt={null}
+        prompt={editingPrompt}
         projects={projects}
         selectedProjectId={selectedProjectId}
       />

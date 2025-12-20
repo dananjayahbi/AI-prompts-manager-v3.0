@@ -4,6 +4,28 @@ import { useState, useEffect } from "react";
 import { Prompt, Project } from "@/generated/prisma";
 import Modal from "../ui/Modal";
 
+// Predefined color palette for prompt dots
+const COLOR_PALETTE = [
+  { name: "None", value: null },
+  { name: "Red", value: "#ef4444" },
+  { name: "Orange", value: "#f97316" },
+  { name: "Amber", value: "#f59e0b" },
+  { name: "Yellow", value: "#eab308" },
+  { name: "Lime", value: "#84cc16" },
+  { name: "Green", value: "#22c55e" },
+  { name: "Emerald", value: "#10b981" },
+  { name: "Teal", value: "#14b8a6" },
+  { name: "Cyan", value: "#06b6d4" },
+  { name: "Sky", value: "#0ea5e9" },
+  { name: "Blue", value: "#3b82f6" },
+  { name: "Indigo", value: "#6366f1" },
+  { name: "Violet", value: "#8b5cf6" },
+  { name: "Purple", value: "#a855f7" },
+  { name: "Fuchsia", value: "#d946ef" },
+  { name: "Pink", value: "#ec4899" },
+  { name: "Rose", value: "#f43f5e" },
+];
+
 interface PromptFormProps {
   isOpen: boolean;
   onClose: () => void;
@@ -28,15 +50,15 @@ export default function PromptForm({
   selectedProjectId,
 }: PromptFormProps) {
   const [title, setTitle] = useState("");
-  const [contentRegularPrompt, setContentRegularPrompt] = useState("");
+  const [highlightColor, setHighlightColor] = useState<string | null>(null);
 
   useEffect(() => {
     if (prompt) {
       setTitle(prompt.title);
-      setContentRegularPrompt(prompt.contentRegularPrompt);
+      setHighlightColor(prompt.highlightColor);
     } else {
       setTitle("");
-      setContentRegularPrompt("");
+      setHighlightColor(null);
     }
   }, [prompt, isOpen]);
 
@@ -49,10 +71,10 @@ export default function PromptForm({
 
     onSubmit({
       title: title.trim(),
-      contentRegularPrompt: contentRegularPrompt.trim() || "Enter your prompt content here...",
+      contentRegularPrompt: prompt?.contentRegularPrompt || "Enter your prompt content here...",
       contentJsonPrompt: null,
       projectId,
-      highlightColor: null,
+      highlightColor,
     });
     onClose();
   };
@@ -78,17 +100,36 @@ export default function PromptForm({
           />
         </div>
 
+        {/* Color Picker */}
         <div>
-          <label className="block text-sm font-medium text-text-primary mb-1">
-            Initial Content (Optional)
+          <label className="block text-sm font-medium text-text-primary mb-2">
+            Color Tag (Optional)
           </label>
-          <textarea
-            value={contentRegularPrompt}
-            onChange={(e) => setContentRegularPrompt(e.target.value)}
-            className="textarea"
-            placeholder="You can add content later in the editor..."
-            rows={3}
-          />
+          <div className="flex flex-wrap gap-2">
+            {COLOR_PALETTE.map((color) => (
+              <button
+                key={color.name}
+                type="button"
+                onClick={() => setHighlightColor(color.value)}
+                className={`w-7 h-7 rounded-full border-2 transition-all flex items-center justify-center ${
+                  highlightColor === color.value
+                    ? "border-white scale-110"
+                    : "border-transparent hover:border-white/50"
+                }`}
+                style={{ backgroundColor: color.value || "#374151" }}
+                title={color.name}
+              >
+                {color.value === null && (
+                  <span className="text-xs text-text-muted">✕</span>
+                )}
+              </button>
+            ))}
+          </div>
+          {highlightColor && (
+            <p className="text-xs text-text-muted mt-2">
+              Selected: {COLOR_PALETTE.find(c => c.value === highlightColor)?.name}
+            </p>
+          )}
         </div>
 
         <div className="flex justify-end gap-3 pt-2">

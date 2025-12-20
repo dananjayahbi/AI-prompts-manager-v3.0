@@ -2,6 +2,7 @@
 
 import { Prompt } from "@/generated/prisma";
 import FavoriteButton from "../ui/FavoriteButton";
+import { Pencil } from "lucide-react";
 
 interface PromptsPanelProps {
   prompts: Prompt[];
@@ -11,6 +12,7 @@ interface PromptsPanelProps {
   onCreatePrompt: () => void;
   onDeletePrompt: (promptId: string) => void;
   onToggleFavorite: (promptId: string, isFavorite: boolean) => void;
+  onEditPrompt?: (prompt: Prompt) => void;
 }
 
 export default function PromptsPanel({
@@ -21,6 +23,7 @@ export default function PromptsPanel({
   onCreatePrompt,
   onDeletePrompt,
   onToggleFavorite,
+  onEditPrompt,
 }: PromptsPanelProps) {
   return (
     <aside className="w-64 h-screen bg-primary-bg border-r border-border flex flex-col">
@@ -95,6 +98,18 @@ export default function PromptsPanel({
 
                 {/* Actions */}
                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  {onEditPrompt && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEditPrompt(prompt);
+                      }}
+                      className="p-1 rounded hover:bg-border transition-colors"
+                      title="Edit prompt details"
+                    >
+                      <Pencil className="w-3.5 h-3.5 text-text-muted hover:text-text-primary" />
+                    </button>
+                  )}
                   <FavoriteButton
                     isFavorite={prompt.isFavorite}
                     onToggle={() => onToggleFavorite(prompt.id, !prompt.isFavorite)}
