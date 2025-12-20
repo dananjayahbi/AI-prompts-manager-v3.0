@@ -79,3 +79,14 @@ model AIModel {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
+
+// APIUsage model - tracks API request usage for rate limiting
+model APIUsage {
+  id              String   @id @default(cuid())
+  modelId         String   @map("model_id")
+  estimatedTokens Int      @default(0) @map("estimated_tokens")
+  timestamp       DateTime @default(now())
+
+  @@index([modelId])
+  @@index([timestamp])
+}

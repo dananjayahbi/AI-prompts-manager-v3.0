@@ -1,8 +1,17 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { X, Loader2, Check, XCircle, Sparkles, ChevronDown } from "lucide-react";
+import { X, Loader2, Check, XCircle, Sparkles, Clock, AlertTriangle, BarChart3 } from "lucide-react";
 import Editor from "@monaco-editor/react";
+import ModelSelectorDropdown from "./ModelSelectorDropdown";
+import UsageDetailsModal from "./UsageDetailsModal";
+import { 
+  recordRequest, 
+  getRateLimitStatus, 
+  estimateTokens,
+  formatWaitTime,
+  type RateLimitStatus 
+} from "@/lib/utils/rateLimitTracker";
 
 interface AIModel {
   id: string;
@@ -33,6 +42,10 @@ export default function JsonPromptModal({
   const [jsonPrompt, setJsonPrompt] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [isValid, setIsValid] = useState(true);
+  const [rateLimitStatus, setRateLimitStatus] = useState<RateLimitStatus | null>(null);
+  const [waitingForRateLimit, setWaitingForRateLimit] = useState(false);
+  const [countdown, setCountdown] = useState(0);
+  const [showUsageDetails, setShowUsageDetails] = useState(false);
 
   // Fetch active models when modal opens
   useEffect(() => {
@@ -41,6 +54,9 @@ export default function JsonPromptModal({
       setJsonPrompt("");
       setError(null);
       setIsLoadingModels(true);
+      setShowUsageDetails(false);
+      setWaitingForRateLimit(false);
+      setCountdown(0);
       
       fetch("/api/ai-models")
         .then((res) => res.json())
@@ -49,6 +65,9 @@ export default function JsonPromptModal({
           setAvailableModels(activeModels);
           if (activeModels.length > 0) {
             setSelectedModel(activeModels[0].modelId);
+            // Check rate limit for the first model
+            const status = getRateLimitStatus(activeModels[0].modelId);
+            setRateLimitStatus(status);
           }
         })
         .catch((err) => {
@@ -59,8 +78,60 @@ export default function JsonPromptModal({
     }
   }, [isOpen]);
 
+  // Update rate limit status when selected model changes
+  useEffect(() => {
+    if (selectedModel) {
+      const status = getRateLimitStatus(selectedModel);
+      setRateLimitStatus(status);
+    }
+  }, [selectedModel]);
+
+  // Countdown timer for rate limit wait
+  useEffect(() => {
+    if (countdown > 0) {
+      const timer = setTimeout(() => {
+        setCountdown(countdown - 1000);
+        // Refresh rate limit status
+        if (selectedModel) {
+          const status = getRateLimitStatus(selectedModel);
+          setRateLimitStatus(status);
+          
+          // If now available, trigger conversion
+          if (status.available && waitingForRateLimit) {
+            setWaitingForRateLimit(false);
+            setCountdown(0);
+            startConversion();
+          }
+        }
+      }, 1000);
+      return () => clearTimeout(timer);
+    } else if (waitingForRateLimit) {
+      // Final check when countdown ends
+      if (selectedModel) {
+        const status = getRateLimitStatus(selectedModel);
+        setRateLimitStatus(status);
+        if (status.available) {
+          setWaitingForRateLimit(false);
+          startConversion();
+        }
+      }
+    }
+  }, [countdown, waitingForRateLimit, selectedModel]);
+
   const startConversion = async () => {
     if (!selectedModel) return;
+    
+    // Check rate limit status before proceeding
+    const status = getRateLimitStatus(selectedModel);
+    setRateLimitStatus(status);
+    
+    if (!status.available) {
+      // Model is rate limited, show waiting state
+      setWaitingForRateLimit(true);
+      setCountdown(status.waitTime);
+      setStep("loading");
+      return;
+    }
     
     setStep("loading");
     setError(null);
@@ -79,6 +150,12 @@ export default function JsonPromptModal({
         setStep("result");
         return;
       }
+
+      // Estimate tokens for the prompt
+      const estimatedTokens = estimateTokens(originalPrompt);
+      
+      // Record this request for rate limiting tracking
+      recordRequest(selectedModel, estimatedTokens);
 
       // Call the conversion API with selected model
       const response = await fetch("/api/convert-to-json", {
@@ -103,11 +180,21 @@ export default function JsonPromptModal({
         setError(data.message);
       }
       setStep("result");
+      
+      // Update rate limit status after successful request
+      setRateLimitStatus(getRateLimitStatus(selectedModel));
     } catch (err) {
       console.error("Conversion error:", err);
       setError(err instanceof Error ? err.message : "An error occurred");
       setStep("result");
     }
+  };
+
+  // Handle model selection change
+  const handleModelSelect = (modelId: string) => {
+    setSelectedModel(modelId);
+    const status = getRateLimitStatus(modelId);
+    setRateLimitStatus(status);
   };
 
   const handleEditorChange = (value: string | undefined) => {
@@ -153,12 +240,22 @@ export default function JsonPromptModal({
               </span>
             )}
           </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-lg hover:bg-primary-bg text-text-muted hover:text-text-primary transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShowUsageDetails(true)}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary-bg border border-border text-text-secondary hover:text-text-primary hover:border-accent/50 transition-colors"
+              title="View API Usage Details"
+            >
+              <BarChart3 className="w-4 h-4" />
+              <span className="text-sm">Usage</span>
+            </button>
+            <button
+              onClick={onClose}
+              className="p-1 rounded-lg hover:bg-primary-bg text-text-muted hover:text-text-primary transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Content */}
@@ -197,29 +294,79 @@ export default function JsonPromptModal({
                       <label className="block text-sm font-medium text-text-primary">
                         AI Model
                       </label>
-                      <div className="relative">
-                        <select
-                          value={selectedModel}
-                          onChange={(e) => setSelectedModel(e.target.value)}
-                          className="w-full px-4 py-3 pr-10 bg-primary-bg border border-border rounded-lg text-text-primary appearance-none focus:outline-none focus:border-accent cursor-pointer"
-                        >
-                          {availableModels.map((model) => (
-                            <option key={model.id} value={model.modelId}>
-                              {model.name} {model.description ? `- ${model.description}` : ""}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted pointer-events-none" />
-                      </div>
+                      <ModelSelectorDropdown
+                        models={availableModels}
+                        selectedModelId={selectedModel}
+                        onSelect={handleModelSelect}
+                        isLoading={isLoadingModels}
+                      />
                     </div>
+
+                    {/* Rate Limit Status Indicator */}
+                    {rateLimitStatus && (
+                      <div className={`p-3 rounded-lg border ${
+                        !rateLimitStatus.available 
+                          ? "bg-red-500/10 border-red-500/30" 
+                          : Math.max(rateLimitStatus.percentUsed.rpm, rateLimitStatus.percentUsed.rpd) >= 70
+                            ? "bg-yellow-500/10 border-yellow-500/30"
+                            : "bg-green-500/10 border-green-500/30"
+                      }`}>
+                        <div className="flex items-center gap-2 mb-2">
+                          {!rateLimitStatus.available ? (
+                            <>
+                              <Clock className="w-4 h-4 text-red-400" />
+                              <span className="text-sm font-medium text-red-400">
+                                Rate limit reached
+                              </span>
+                            </>
+                          ) : Math.max(rateLimitStatus.percentUsed.rpm, rateLimitStatus.percentUsed.rpd) >= 70 ? (
+                            <>
+                              <AlertTriangle className="w-4 h-4 text-yellow-400" />
+                              <span className="text-sm font-medium text-yellow-400">
+                                Approaching rate limit
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles className="w-4 h-4 text-green-400" />
+                              <span className="text-sm font-medium text-green-400">
+                                Model available
+                              </span>
+                            </>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-xs text-text-muted">
+                          <div>
+                            RPM: {rateLimitStatus.current.rpm}/{rateLimitStatus.limits.rpm === Infinity ? "∞" : rateLimitStatus.limits.rpm}
+                          </div>
+                          <div>
+                            RPD: {rateLimitStatus.current.rpd}/{rateLimitStatus.limits.rpd === Infinity ? "∞" : rateLimitStatus.limits.rpd}
+                          </div>
+                        </div>
+                        {!rateLimitStatus.available && (
+                          <p className="text-xs text-red-400 mt-2">
+                            Available in {formatWaitTime(rateLimitStatus.waitTime)}
+                          </p>
+                        )}
+                      </div>
+                    )}
 
                     <button
                       onClick={startConversion}
-                      disabled={!selectedModel}
+                      disabled={!selectedModel || Boolean(rateLimitStatus && !rateLimitStatus.available)}
                       className="w-full py-3 bg-accent hover:bg-accent-hover text-white rounded-lg font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      <Sparkles className="w-5 h-5" />
-                      Generate JSON Prompt
+                      {rateLimitStatus && !rateLimitStatus.available ? (
+                        <>
+                          <Clock className="w-5 h-5" />
+                          Wait {formatWaitTime(rateLimitStatus.waitTime)}
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-5 h-5" />
+                          Generate JSON Prompt
+                        </>
+                      )}
                     </button>
                   </>
                 )}
@@ -229,11 +376,36 @@ export default function JsonPromptModal({
 
           {step === "loading" && (
             <div className="flex flex-col items-center justify-center h-full">
-              <Loader2 className="w-16 h-16 text-accent animate-spin mb-4" />
-              <p className="text-text-primary text-lg font-medium">Converting prompt to JSON...</p>
-              <p className="text-sm text-text-muted mt-2">
-                Using {availableModels.find((m) => m.modelId === selectedModel)?.name || selectedModel}
-              </p>
+              {waitingForRateLimit ? (
+                <>
+                  <Clock className="w-16 h-16 text-yellow-400 mb-4" />
+                  <p className="text-text-primary text-lg font-medium">Waiting for rate limit...</p>
+                  <p className="text-sm text-text-muted mt-2">
+                    {formatWaitTime(countdown)} remaining
+                  </p>
+                  <p className="text-xs text-text-muted mt-4">
+                    Using {availableModels.find((m) => m.modelId === selectedModel)?.name || selectedModel}
+                  </p>
+                  <button
+                    onClick={() => {
+                      setWaitingForRateLimit(false);
+                      setCountdown(0);
+                      setStep("select");
+                    }}
+                    className="mt-4 px-4 py-2 text-sm text-text-muted hover:text-text-primary transition-colors"
+                  >
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Loader2 className="w-16 h-16 text-accent animate-spin mb-4" />
+                  <p className="text-text-primary text-lg font-medium">Converting prompt to JSON...</p>
+                  <p className="text-sm text-text-muted mt-2">
+                    Using {availableModels.find((m) => m.modelId === selectedModel)?.name || selectedModel}
+                  </p>
+                </>
+              )}
             </div>
           )}
 
@@ -332,6 +504,12 @@ export default function JsonPromptModal({
           </div>
         )}
       </div>
+
+      {/* Usage Details Modal */}
+      <UsageDetailsModal 
+        isOpen={showUsageDetails} 
+        onClose={() => setShowUsageDetails(false)} 
+      />
     </div>
   );
 }
