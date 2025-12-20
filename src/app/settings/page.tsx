@@ -14,10 +14,13 @@ import {
   GeminiApiKeySection,
   AIModelsSection,
   SystemPromptSection,
+  GemmaPromptSection,
   ImportExportSection,
   KeyboardShortcutsSection,
   SystemPromptModal,
   EditModelModal,
+  GemmaPromptModal,
+  DEFAULT_GEMMA_TEMPLATE,
 } from './components';
 
 export default function SettingsPage() {
@@ -50,6 +53,12 @@ export default function SettingsPage() {
   const [originalSystemPrompt, setOriginalSystemPrompt] = useState('');
   const [showSystemPromptModal, setShowSystemPromptModal] = useState(false);
   const [tempSystemPrompt, setTempSystemPrompt] = useState('');
+  
+  // Gemma Prompt Template state
+  const [gemmaPromptTemplate, setGemmaPromptTemplate] = useState('');
+  const [originalGemmaPromptTemplate, setOriginalGemmaPromptTemplate] = useState('');
+  const [showGemmaPromptModal, setShowGemmaPromptModal] = useState(false);
+  const [tempGemmaPromptTemplate, setTempGemmaPromptTemplate] = useState('');
   
   // Import/Export states
   const [isExporting, setIsExporting] = useState(false);
@@ -87,6 +96,19 @@ export default function SettingsPage() {
           setSystemPrompt(value);
           setOriginalSystemPrompt(value);
         }
+
+        // Fetch Gemma Prompt Template
+        const gemmaPromptResponse = await fetch(`/api/settings?key=${SETTING_KEYS.GEMMA_PROMPT_TEMPLATE}`);
+        if (gemmaPromptResponse.ok) {
+          const data = await gemmaPromptResponse.json();
+          const value = data.value || DEFAULT_GEMMA_TEMPLATE;
+          setGemmaPromptTemplate(value);
+          setOriginalGemmaPromptTemplate(value);
+        } else {
+          // Use default if not set
+          setGemmaPromptTemplate(DEFAULT_GEMMA_TEMPLATE);
+          setOriginalGemmaPromptTemplate(DEFAULT_GEMMA_TEMPLATE);
+        }
       } catch (error) {
         console.error('Failed to fetch settings:', error);
       }
@@ -113,7 +135,7 @@ export default function SettingsPage() {
     fetchModels();
   }, []);
 
-  const hasChanges = globalCommand !== originalCommand || geminiApiKey !== originalGeminiApiKey || systemPrompt !== originalSystemPrompt;
+  const hasChanges = globalCommand !== originalCommand || geminiApiKey !== originalGeminiApiKey || systemPrompt !== originalSystemPrompt || gemmaPromptTemplate !== originalGemmaPromptTemplate;
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -148,9 +170,20 @@ export default function SettingsPage() {
         }),
       });
 
+      // Save Gemma Prompt Template
+      await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          key: SETTING_KEYS.GEMMA_PROMPT_TEMPLATE,
+          value: gemmaPromptTemplate,
+        }),
+      });
+
       setOriginalCommand(globalCommand);
       setOriginalGeminiApiKey(geminiApiKey);
       setOriginalSystemPrompt(systemPrompt);
+      setOriginalGemmaPromptTemplate(gemmaPromptTemplate);
       setIsSaved(true);
       setTimeout(() => setIsSaved(false), 2000);
     } catch (error) {
@@ -283,6 +316,18 @@ export default function SettingsPage() {
   const saveSystemPromptFromModal = () => {
     setSystemPrompt(tempSystemPrompt);
     setShowSystemPromptModal(false);
+  };
+
+  // Open Gemma prompt modal
+  const openGemmaPromptModal = () => {
+    setTempGemmaPromptTemplate(gemmaPromptTemplate);
+    setShowGemmaPromptModal(true);
+  };
+
+  // Save Gemma prompt template from modal
+  const saveGemmaPromptFromModal = () => {
+    setGemmaPromptTemplate(tempGemmaPromptTemplate);
+    setShowGemmaPromptModal(false);
   };
 
   // Export functionality
@@ -452,6 +497,12 @@ export default function SettingsPage() {
               originalSystemPrompt={originalSystemPrompt}
               openSystemPromptModal={openSystemPromptModal}
             />
+
+            <GemmaPromptSection
+              gemmaPromptTemplate={gemmaPromptTemplate}
+              originalGemmaPromptTemplate={originalGemmaPromptTemplate}
+              openGemmaPromptModal={openGemmaPromptModal}
+            />
           </div>
         </div>
 
@@ -483,6 +534,15 @@ export default function SettingsPage() {
         setTempSystemPrompt={setTempSystemPrompt}
         onClose={() => setShowSystemPromptModal(false)}
         onSave={saveSystemPromptFromModal}
+      />
+
+      {/* Gemma Prompt Modal */}
+      <GemmaPromptModal
+        isOpen={showGemmaPromptModal}
+        tempGemmaPromptTemplate={tempGemmaPromptTemplate}
+        setTempGemmaPromptTemplate={setTempGemmaPromptTemplate}
+        onClose={() => setShowGemmaPromptModal(false)}
+        onSave={saveGemmaPromptFromModal}
       />
 
       {/* Edit Model Modal */}

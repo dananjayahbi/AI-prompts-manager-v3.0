@@ -82,6 +82,27 @@ export async function POST(request: NextRequest) {
       console.error("Failed to fetch system prompt, using default:", e);
     }
 
+    // Default Gemma template
+    const DEFAULT_GEMMA_TEMPLATE = `{{SYSTEM_PROMPT}}
+
+---
+
+User Request:
+{{USER_INPUT}}`;
+
+    // Get Gemma prompt template from database, or use default
+    let gemmaTemplate = DEFAULT_GEMMA_TEMPLATE;
+    try {
+      const gemmaTemplateSetting = await prisma.setting.findUnique({
+        where: { key: "GEMMA_PROMPT_TEMPLATE" },
+      });
+      if (gemmaTemplateSetting?.value) {
+        gemmaTemplate = gemmaTemplateSetting.value;
+      }
+    } catch (e) {
+      console.error("Failed to fetch Gemma template, using default:", e);
+    }
+
     // Initialize the Google GenAI client
     const ai = new GoogleGenAI({ apiKey });
 
@@ -107,14 +128,35 @@ export async function POST(request: NextRequest) {
       };
     }
 
+    // Check if this is a Gemma model (Gemma models don't support systemInstruction)
+    const isGemmaModel = model.toLowerCase().includes("gemma");
+
+    // For Gemma models, combine system prompt with user input using the template
+    // For other models, use systemInstruction
+    let userContent: string;
+    let generationConfig: typeof config & { systemInstruction?: string };
+
+    if (isGemmaModel) {
+      // Gemma models: use the template to combine system prompt and user prompt
+      const userInput = `Convert this prompt to JSON:\n\n${prompt}`;
+      userContent = gemmaTemplate
+        .replace("{{SYSTEM_PROMPT}}", systemPrompt)
+        .replace("{{USER_INPUT}}", userInput);
+      generationConfig = config;
+    } else {
+      // Other models: use systemInstruction
+      userContent = `Convert this prompt to JSON:\n\n${prompt}`;
+      generationConfig = {
+        systemInstruction: systemPrompt,
+        ...config,
+      };
+    }
+
     // Generate content using the SDK
     const response = await ai.models.generateContent({
       model: model,
-      contents: `Convert this prompt to JSON:\n\n${prompt}`,
-      config: {
-        systemInstruction: systemPrompt,
-        ...config,
-      },
+      contents: userContent,
+      config: generationConfig,
     });
 
     // Get the generated text
