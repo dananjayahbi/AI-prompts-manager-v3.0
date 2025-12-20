@@ -4,6 +4,7 @@ import { useState } from 'react';
 import * as LucideIcons from 'lucide-react';
 import { Project } from '@/generated/prisma';
 import ProjectForm from '../shared/ProjectForm';
+import { SidebarSkeleton } from '../ui/Skeleton';
 import {
   DndContext,
   closestCenter,
@@ -30,6 +31,7 @@ interface SidebarProps {
   onProjectDeleted: () => void;
   onOpenTrash?: () => void;
   onProjectsReordered?: (projects: Project[]) => void;
+  isLoading?: boolean;
 }
 
 export default function Sidebar({
@@ -41,6 +43,7 @@ export default function Sidebar({
   onProjectDeleted,
   onOpenTrash,
   onProjectsReordered,
+  isLoading = false,
 }: SidebarProps) {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
@@ -173,7 +176,9 @@ export default function Sidebar({
 
           {/* Project List */}
           <div className="space-y-1">
-            {projects.length === 0 ? (
+            {isLoading ? (
+              <SidebarSkeleton />
+            ) : projects.length === 0 ? (
               <p className="text-sm text-text-muted text-center py-4">
                 No projects yet. Create one to get started!
               </p>

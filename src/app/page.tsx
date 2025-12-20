@@ -27,6 +27,7 @@ export default function Home() {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [selectedPromptId, setSelectedPromptId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isPromptsLoading, setIsPromptsLoading] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
   const [isGlobalCommandCopied, setIsGlobalCommandCopied] = useState(false);
@@ -80,12 +81,15 @@ export default function Home() {
   }, []);
 
   // Fetch prompts for selected project
-  const fetchPrompts = useCallback(async () => {
+  const fetchPrompts = useCallback(async (showLoading = true) => {
     if (!selectedProjectId) {
       setPrompts([]);
       return;
     }
     
+    if (showLoading) {
+      setIsPromptsLoading(true);
+    }
     try {
       const response = await fetch(`/api/prompts?projectId=${selectedProjectId}`);
       if (response.ok) {
@@ -100,6 +104,10 @@ export default function Home() {
       }
     } catch (error) {
       console.error("Failed to fetch prompts:", error);
+    } finally {
+      if (showLoading) {
+        setIsPromptsLoading(false);
+      }
     }
   }, [selectedProjectId]);
 
@@ -190,7 +198,7 @@ export default function Home() {
         }),
       });
       if (response.ok) {
-        await fetchPrompts();
+        await fetchPrompts(false);
         setHasUnsavedChanges(false);
       }
     } catch (error) {
@@ -268,7 +276,7 @@ export default function Home() {
           }),
         });
         if (response.ok) {
-          await fetchPrompts();
+          await fetchPrompts(false);
           setEditingPrompt(null);
         }
       } else {
@@ -280,7 +288,7 @@ export default function Home() {
         });
         if (response.ok) {
           const newPrompt = await response.json();
-          await fetchPrompts();
+          await fetchPrompts(false);
           setSelectedPromptId(newPrompt.id);
         }
       }
@@ -302,7 +310,7 @@ export default function Home() {
         if (selectedPromptId === promptId) {
           setSelectedPromptId(null);
         }
-        fetchPrompts();
+        fetchPrompts(false);
       }
     } catch (error) {
       console.error("Failed to delete prompt:", error);
@@ -317,7 +325,7 @@ export default function Home() {
         body: JSON.stringify({ isFavorite }),
       });
       if (response.ok) {
-        fetchPrompts();
+        fetchPrompts(false);
       }
     } catch (error) {
       console.error("Failed to toggle favorite:", error);
@@ -340,6 +348,7 @@ export default function Home() {
         }}
         onOpenTrash={() => setIsTrashOpen(true)}
         onProjectsReordered={setProjects}
+        isLoading={isLoading}
       />
 
       {/* Prompts Panel (sub-sidebar) */}
@@ -354,6 +363,7 @@ export default function Home() {
           onToggleFavorite={handleToggleFavorite}
           onEditPrompt={handleEditPromptDetails}
           onPromptsReordered={setPrompts}
+          isLoading={isPromptsLoading}
         />
       )}
 
@@ -522,7 +532,7 @@ export default function Home() {
         promptId={selectedPromptId}
         promptTitle={selectedPrompt?.title || ''}
         onRestore={() => {
-          fetchPrompts();
+          fetchPrompts(false);
           // Refresh the editing content
           if (selectedPromptId) {
             fetch(`/api/prompts/${selectedPromptId}`)
@@ -540,7 +550,7 @@ export default function Home() {
         isOpen={isTrashOpen}
         onClose={() => setIsTrashOpen(false)}
         onRestore={() => {
-          fetchPrompts();
+          fetchPrompts(false);
         }}
       />
 

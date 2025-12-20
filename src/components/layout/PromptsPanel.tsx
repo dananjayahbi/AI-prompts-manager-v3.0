@@ -1,6 +1,7 @@
 "use client";
 
 import { Prompt } from "@/generated/prisma";
+import { PromptsPanelSkeleton } from "../ui/Skeleton";
 import {
   DndContext,
   closestCenter,
@@ -28,6 +29,7 @@ interface PromptsPanelProps {
   onToggleFavorite: (promptId: string, isFavorite: boolean) => void;
   onEditPrompt?: (prompt: Prompt) => void;
   onPromptsReordered?: (prompts: Prompt[]) => void;
+  isLoading?: boolean;
 }
 
 export default function PromptsPanel({
@@ -40,6 +42,7 @@ export default function PromptsPanel({
   onToggleFavorite,
   onEditPrompt,
   onPromptsReordered,
+  isLoading = false,
 }: PromptsPanelProps) {
   // DnD sensors
   const sensors = useSensors(
@@ -118,7 +121,9 @@ export default function PromptsPanel({
 
       {/* Prompts List */}
       <div className="flex-1 overflow-y-auto">
-        {prompts.length === 0 ? (
+        {isLoading ? (
+          <PromptsPanelSkeleton />
+        ) : prompts.length === 0 ? (
           <div className="p-4 text-center">
             <p className="text-sm text-text-muted mb-3">No prompts yet</p>
             <button
