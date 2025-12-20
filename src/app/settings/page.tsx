@@ -2,42 +2,23 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
-import Editor from '@monaco-editor/react';
 import { 
   ArrowLeft, 
   Settings as SettingsIcon, 
-  Terminal, 
   Check, 
-  Download, 
-  Upload,
-  FileJson,
-  AlertCircle,
-  Key,
-  Eye,
-  EyeOff,
-  Bot,
-  ToggleLeft,
-  ToggleRight,
-  MessageSquare,
-  X,
-  Edit3,
-  Plus,
-  Trash2
 } from 'lucide-react';
-
-// Setting keys
-const GLOBAL_COMMAND_KEY = "global_command";
-const GEMINI_API_KEY = "gemini_api_key";
-const SYSTEM_PROMPT_KEY = "SYSTEM_PROMPT";
-
-interface AIModel {
-  id: string;
-  name: string;
-  provider: string;
-  modelId: string;
-  description: string | null;
-  isActive: boolean;
-}
+import {
+  AIModel,
+  SETTING_KEYS,
+  GlobalCommandSection,
+  GeminiApiKeySection,
+  AIModelsSection,
+  SystemPromptSection,
+  ImportExportSection,
+  KeyboardShortcutsSection,
+  SystemPromptModal,
+  EditModelModal,
+} from './components';
 
 export default function SettingsPage() {
   const [globalCommand, setGlobalCommand] = useState('');
@@ -81,7 +62,7 @@ export default function SettingsPage() {
     const fetchSettings = async () => {
       try {
         // Fetch global command
-        const commandResponse = await fetch(`/api/settings?key=${GLOBAL_COMMAND_KEY}`);
+        const commandResponse = await fetch(`/api/settings?key=${SETTING_KEYS.GLOBAL_COMMAND}`);
         if (commandResponse.ok) {
           const data = await commandResponse.json();
           const value = data.value || '';
@@ -90,7 +71,7 @@ export default function SettingsPage() {
         }
 
         // Fetch Gemini API key
-        const apiKeyResponse = await fetch(`/api/settings?key=${GEMINI_API_KEY}`);
+        const apiKeyResponse = await fetch(`/api/settings?key=${SETTING_KEYS.GEMINI_API_KEY}`);
         if (apiKeyResponse.ok) {
           const data = await apiKeyResponse.json();
           const value = data.value || '';
@@ -99,7 +80,7 @@ export default function SettingsPage() {
         }
 
         // Fetch System Prompt
-        const systemPromptResponse = await fetch(`/api/settings?key=${SYSTEM_PROMPT_KEY}`);
+        const systemPromptResponse = await fetch(`/api/settings?key=${SETTING_KEYS.SYSTEM_PROMPT}`);
         if (systemPromptResponse.ok) {
           const data = await systemPromptResponse.json();
           const value = data.value || '';
@@ -142,7 +123,7 @@ export default function SettingsPage() {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          key: GLOBAL_COMMAND_KEY,
+          key: SETTING_KEYS.GLOBAL_COMMAND,
           value: globalCommand,
         }),
       });
@@ -152,7 +133,7 @@ export default function SettingsPage() {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          key: GEMINI_API_KEY,
+          key: SETTING_KEYS.GEMINI_API_KEY,
           value: geminiApiKey,
         }),
       });
@@ -162,7 +143,7 @@ export default function SettingsPage() {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          key: SYSTEM_PROMPT_KEY,
+          key: SETTING_KEYS.SYSTEM_PROMPT,
           value: systemPrompt,
         }),
       });
@@ -430,34 +411,10 @@ export default function SettingsPage() {
         {/* General Section */}
         <div>
           <h3 className="text-sm font-medium text-text-muted uppercase tracking-wider mb-4">General</h3>
-          
-          {/* Global Command Section */}
-          <div className="bg-secondary-bg rounded-xl p-6 border border-border">
-            <div className="flex items-center gap-3 mb-4">
-              <Terminal className="w-5 h-5 text-accent" />
-              <h2 className="text-lg font-semibold text-text-primary">Global Command</h2>
-            </div>
-            
-            <p className="text-sm text-text-secondary mb-4">
-              Set a command that will always be displayed at the top of the editor. This is useful for commands you use frequently.
-            </p>
-
-            <div className="space-y-2">
-              <label className="block text-sm font-medium text-text-primary">
-                Command
-              </label>
-              <input
-                type="text"
-                value={globalCommand}
-                onChange={(e) => setGlobalCommand(e.target.value)}
-                placeholder="Enter your global command (e.g., npm run dev)"
-                className="w-full px-4 py-3 bg-primary-bg border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent font-mono"
-              />
-              <p className="text-xs text-text-muted">
-                Leave empty to hide the command bar from the main dashboard.
-              </p>
-            </div>
-          </div>
+          <GlobalCommandSection
+            globalCommand={globalCommand}
+            setGlobalCommand={setGlobalCommand}
+          />
         </div>
 
         {/* AI Section */}
@@ -465,501 +422,82 @@ export default function SettingsPage() {
           <h3 className="text-sm font-medium text-text-muted uppercase tracking-wider mb-4">AI Configuration</h3>
           
           <div className="space-y-6">
-            {/* Gemini API Key Section */}
-            <div className="bg-secondary-bg rounded-xl p-6 border border-border">
-              <div className="flex items-center gap-3 mb-4">
-                <Key className="w-5 h-5 text-accent" />
-                <h2 className="text-lg font-semibold text-text-primary">Gemini API Key</h2>
-              </div>
-              
-              <p className="text-sm text-text-secondary mb-4">
-                Enter your Google Gemini API key to enable the JSON Prompt conversion feature. 
-                You can get an API key from the <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">Google AI Studio</a>.
-              </p>
+            <GeminiApiKeySection
+              geminiApiKey={geminiApiKey}
+              setGeminiApiKey={setGeminiApiKey}
+              showApiKey={showApiKey}
+              setShowApiKey={setShowApiKey}
+            />
 
-              <div className="space-y-2">
-                <label className="block text-sm font-medium text-text-primary">
-                  API Key
-                </label>
-                <div className="relative">
-                  <input
-                    type={showApiKey ? "text" : "password"}
-                    value={geminiApiKey}
-                    onChange={(e) => setGeminiApiKey(e.target.value)}
-                    placeholder="Enter your Gemini API key"
-                    className="w-full px-4 py-3 pr-12 bg-primary-bg border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent font-mono"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowApiKey(!showApiKey)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-text-muted hover:text-text-primary transition-colors"
-                  >
-                    {showApiKey ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                  </button>
-                </div>
-                <p className="text-xs text-text-muted">
-                  Your API key is stored locally and only used for the JSON prompt conversion feature.
-                </p>
-              </div>
-            </div>
+            <AIModelsSection
+              aiModels={aiModels}
+              isLoadingModels={isLoadingModels}
+              showAddModelForm={showAddModelForm}
+              setShowAddModelForm={setShowAddModelForm}
+              newModelName={newModelName}
+              setNewModelName={setNewModelName}
+              newModelId={newModelId}
+              setNewModelId={setNewModelId}
+              newModelDescription={newModelDescription}
+              setNewModelDescription={setNewModelDescription}
+              isAddingModel={isAddingModel}
+              handleAddModel={handleAddModel}
+              handleToggleModel={handleToggleModel}
+              handleDeleteModel={handleDeleteModel}
+              openEditModelModal={openEditModelModal}
+            />
 
-            {/* AI Models Section */}
-            <div className="bg-secondary-bg rounded-xl p-6 border border-border">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <Bot className="w-5 h-5 text-accent" />
-                  <h2 className="text-lg font-semibold text-text-primary">AI Models</h2>
-                </div>
-                <button
-                  onClick={() => setShowAddModelForm(!showAddModelForm)}
-                  className="btn btn-secondary text-sm flex items-center gap-2"
-                >
-                  <Plus className="w-4 h-4" />
-                  Add Model
-                </button>
-              </div>
-              
-              <p className="text-sm text-text-secondary mb-4">
-                Manage which AI models are available for JSON prompt conversion. Toggle models on/off based on your needs.
-              </p>
-
-              {/* Add Model Form */}
-              {showAddModelForm && (
-                <div className="mb-6 p-4 bg-primary-bg rounded-lg border border-border">
-                  <h3 className="text-sm font-medium text-text-primary mb-3">Add New Model</h3>
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs text-text-muted mb-1">Display Name *</label>
-                        <input
-                          type="text"
-                          value={newModelName}
-                          onChange={(e) => setNewModelName(e.target.value)}
-                          placeholder="e.g., Gemini 2.5 Flash"
-                          className="w-full px-3 py-2 bg-secondary-bg border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent text-sm"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-text-muted mb-1">Model ID *</label>
-                        <input
-                          type="text"
-                          value={newModelId}
-                          onChange={(e) => setNewModelId(e.target.value)}
-                          placeholder="e.g., gemini-2.5-flash"
-                          className="w-full px-3 py-2 bg-secondary-bg border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent text-sm font-mono"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-xs text-text-muted mb-1">Description (optional)</label>
-                      <input
-                        type="text"
-                        value={newModelDescription}
-                        onChange={(e) => setNewModelDescription(e.target.value)}
-                        placeholder="e.g., Fast and efficient model"
-                        className="w-full px-3 py-2 bg-secondary-bg border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent text-sm"
-                      />
-                    </div>
-                    <div className="flex items-center gap-2 pt-2">
-                      <button
-                        onClick={handleAddModel}
-                        disabled={!newModelName.trim() || !newModelId.trim() || isAddingModel}
-                        className="btn btn-primary text-sm flex items-center gap-2"
-                      >
-                        {isAddingModel ? (
-                          <>
-                            <span className="animate-spin">⏳</span>
-                            Adding...
-                          </>
-                        ) : (
-                          <>
-                            <Plus className="w-4 h-4" />
-                            Add Model
-                          </>
-                        )}
-                      </button>
-                      <button
-                        onClick={() => {
-                          setShowAddModelForm(false);
-                          setNewModelName('');
-                          setNewModelId('');
-                          setNewModelDescription('');
-                        }}
-                        className="btn btn-secondary text-sm"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {isLoadingModels ? (
-                <div className="flex items-center justify-center py-8">
-                  <div className="animate-spin rounded-full h-8 w-8 border-2 border-accent border-t-transparent"></div>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {aiModels.map((model) => (
-                    <div 
-                      key={model.id}
-                      className={`flex items-center justify-between p-4 rounded-lg border transition-colors ${
-                        model.isActive 
-                          ? 'bg-accent/10 border-accent/30' 
-                          : 'bg-primary-bg border-border'
-                      }`}
-                    >
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-medium text-text-primary">{model.name}</span>
-                          <span className="text-xs px-2 py-0.5 bg-secondary-bg rounded text-text-muted">
-                            {model.provider}
-                          </span>
-                          <span className="text-xs text-text-muted font-mono truncate">
-                            {model.modelId}
-                          </span>
-                        </div>
-                        <p className="text-sm text-text-muted mt-1 truncate">
-                          {model.description || 'No description'}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          onClick={() => openEditModelModal(model)}
-                          className="p-2 text-text-muted hover:text-accent transition-colors"
-                          title="Edit model"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteModel(model.id)}
-                          className="p-2 text-text-muted hover:text-red-400 transition-colors"
-                          title="Delete model"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleToggleModel(model.id, model.isActive)}
-                          className="p-2 transition-colors"
-                        >
-                          {model.isActive ? (
-                            <ToggleRight className="w-8 h-8 text-accent" />
-                          ) : (
-                            <ToggleLeft className="w-8 h-8 text-text-muted" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* System Prompt Section */}
-            <div className="bg-secondary-bg rounded-xl p-6 border border-border">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <MessageSquare className="w-5 h-5 text-accent" />
-                  <h2 className="text-lg font-semibold text-text-primary">System Prompt</h2>
-                </div>
-                <button
-                  onClick={openSystemPromptModal}
-                  className="btn btn-secondary text-sm flex items-center gap-2"
-                >
-                  <Edit3 className="w-4 h-4" />
-                  Edit System Prompt
-                </button>
-              </div>
-              
-              <p className="text-sm text-text-secondary mb-4">
-                The system prompt instructs the AI how to convert your prompts to JSON format. Customize it to match your preferred output structure.
-              </p>
-
-              <div className="bg-primary-bg rounded-lg p-4 border border-border max-h-40 overflow-auto">
-                <pre className="text-sm text-text-secondary whitespace-pre-wrap font-mono">
-                  {systemPrompt || 'No system prompt configured. Click "Edit System Prompt" to set one.'}
-                </pre>
-              </div>
-
-              {systemPrompt !== originalSystemPrompt && (
-                <p className="text-xs text-yellow-400 mt-2 flex items-center gap-1">
-                  <AlertCircle className="w-3 h-3" />
-                  Unsaved changes - click Save to apply
-                </p>
-              )}
-            </div>
+            <SystemPromptSection
+              systemPrompt={systemPrompt}
+              originalSystemPrompt={originalSystemPrompt}
+              openSystemPromptModal={openSystemPromptModal}
+            />
           </div>
         </div>
 
         {/* Data Section */}
         <div>
           <h3 className="text-sm font-medium text-text-muted uppercase tracking-wider mb-4">Data Management</h3>
-          
-          {/* Import/Export Section */}
-          <div className="bg-secondary-bg rounded-xl p-6 border border-border">
-          <div className="flex items-center gap-3 mb-4">
-            <FileJson className="w-5 h-5 text-accent" />
-            <h2 className="text-lg font-semibold text-text-primary">Import / Export</h2>
-          </div>
-          
-          <p className="text-sm text-text-secondary mb-6">
-            Backup all your projects, prompts, and settings to a JSON file, or restore from a previous backup.
-          </p>
-
-          <div className="flex flex-wrap gap-4">
-            {/* Export Button */}
-            <button
-              onClick={handleExport}
-              disabled={isExporting}
-              className="btn btn-primary flex items-center gap-2"
-            >
-              <Download className="w-4 h-4" />
-              {isExporting ? 'Exporting...' : 'Export All Data'}
-            </button>
-
-            {/* Import Button */}
-            <button
-              onClick={handleImportClick}
-              disabled={isImporting}
-              className="btn btn-secondary flex items-center gap-2"
-            >
-              <Upload className="w-4 h-4" />
-              {isImporting ? 'Importing...' : 'Import from File'}
-            </button>
-
-            {/* Hidden file input */}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-          </div>
-
-          {/* Import Result Message */}
-          {importResult && (
-            <div className={`mt-4 p-4 rounded-lg flex items-start gap-3 ${
-              importResult.success 
-                ? 'bg-green-500/10 border border-green-500/30' 
-                : 'bg-red-500/10 border border-red-500/30'
-            }`}>
-              {importResult.success ? (
-                <Check className="w-5 h-5 text-green-400 shrink-0 mt-0.5" />
-              ) : (
-                <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
-              )}
-              <p className={`text-sm ${importResult.success ? 'text-green-300' : 'text-red-300'}`}>
-                {importResult.message}
-              </p>
-            </div>
-          )}
-
-          <p className="text-xs text-text-muted mt-4">
-            Note: Importing will merge data with existing entries. Projects with the same name will be updated.
-          </p>
-          </div>
+          <ImportExportSection
+            isExporting={isExporting}
+            isImporting={isImporting}
+            importResult={importResult}
+            fileInputRef={fileInputRef}
+            handleExport={handleExport}
+            handleImportClick={handleImportClick}
+            handleFileChange={handleFileChange}
+          />
         </div>
 
         {/* Keyboard Shortcuts Section */}
         <div>
           <h3 className="text-sm font-medium text-text-muted uppercase tracking-wider mb-4">Help</h3>
-          
-          {/* Keyboard Shortcuts Info */}
-          <div className="bg-secondary-bg rounded-xl p-6 border border-border">
-            <div className="flex items-center gap-3 mb-4">
-              <span className="text-accent text-lg">⌨️</span>
-              <h2 className="text-lg font-semibold text-text-primary">Keyboard Shortcuts</h2>
-            </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-text-secondary">Open Command Palette</span>
-                  <kbd className="px-2 py-1 bg-primary-bg rounded text-xs text-text-primary font-mono">Ctrl + K</kbd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-text-secondary">Save Current Prompt</span>
-                  <kbd className="px-2 py-1 bg-primary-bg rounded text-xs text-text-primary font-mono">Ctrl + S</kbd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-text-secondary">Copy Prompt</span>
-                  <kbd className="px-2 py-1 bg-primary-bg rounded text-xs text-text-primary font-mono">Ctrl + Shift + C</kbd>
-                </div>
-              </div>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-text-secondary">New Prompt</span>
-                  <kbd className="px-2 py-1 bg-primary-bg rounded text-xs text-text-primary font-mono">Ctrl + N</kbd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-text-secondary">Go to Settings</span>
-                  <kbd className="px-2 py-1 bg-primary-bg rounded text-xs text-text-primary font-mono">Ctrl + ,</kbd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-text-secondary">Close Modal / Palette</span>
-                  <kbd className="px-2 py-1 bg-primary-bg rounded text-xs text-text-primary font-mono">Escape</kbd>
-                </div>
-              </div>
-            </div>
-          </div>
+          <KeyboardShortcutsSection />
         </div>
       </div>
 
       {/* System Prompt Modal */}
-      {showSystemPromptModal && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
-          <div className="fixed inset-4 bg-secondary-bg rounded-xl border border-border flex flex-col overflow-hidden">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between p-4 border-b border-border shrink-0">
-              <div className="flex items-center gap-3">
-                <MessageSquare className="w-5 h-5 text-accent" />
-                <h2 className="text-lg font-semibold text-text-primary">Edit System Prompt</h2>
-              </div>
-              <button
-                onClick={() => setShowSystemPromptModal(false)}
-                className="p-2 rounded-lg hover:bg-primary-bg text-text-muted hover:text-text-primary transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Body - Monaco Editor */}
-            <div className="flex-1 min-h-0">
-              <Editor
-                height="100%"
-                defaultLanguage="markdown"
-                value={tempSystemPrompt}
-                onChange={(value) => setTempSystemPrompt(value || '')}
-                theme="vs-dark"
-                options={{
-                  minimap: { enabled: false },
-                  fontSize: 14,
-                  lineNumbers: 'on',
-                  wordWrap: 'on',
-                  scrollBeyondLastLine: false,
-                  padding: { top: 16, bottom: 16 },
-                }}
-              />
-            </div>
-
-            {/* Modal Footer */}
-            <div className="flex items-center justify-between p-4 border-t border-border shrink-0 bg-primary-bg">
-              <p className="text-sm text-text-muted">
-                This prompt will be used when converting prompts to JSON format.
-              </p>
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => setShowSystemPromptModal(false)}
-                  className="btn btn-secondary"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={saveSystemPromptFromModal}
-                  className="btn btn-primary flex items-center gap-2"
-                >
-                  <Check className="w-4 h-4" />
-                  Apply Changes
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <SystemPromptModal
+        isOpen={showSystemPromptModal}
+        tempSystemPrompt={tempSystemPrompt}
+        setTempSystemPrompt={setTempSystemPrompt}
+        onClose={() => setShowSystemPromptModal(false)}
+        onSave={saveSystemPromptFromModal}
+      />
 
       {/* Edit Model Modal */}
-      {editingModel && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
-          <div className="bg-secondary-bg rounded-xl border border-border w-full max-w-lg mx-4 overflow-hidden">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between p-4 border-b border-border">
-              <div className="flex items-center gap-3">
-                <Bot className="w-5 h-5 text-accent" />
-                <h2 className="text-lg font-semibold text-text-primary">Edit AI Model</h2>
-              </div>
-              <button
-                onClick={() => setEditingModel(null)}
-                className="p-2 rounded-lg hover:bg-primary-bg text-text-muted hover:text-text-primary transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-6 space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-text-primary mb-2">
-                  Display Name *
-                </label>
-                <input
-                  type="text"
-                  value={editModelName}
-                  onChange={(e) => setEditModelName(e.target.value)}
-                  placeholder="e.g., Gemini 2.5 Flash"
-                  className="w-full px-4 py-3 bg-primary-bg border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent"
-                />
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-text-primary mb-2">
-                  Model ID *
-                </label>
-                <input
-                  type="text"
-                  value={editModelId}
-                  onChange={(e) => setEditModelId(e.target.value)}
-                  placeholder="e.g., gemini-2.5-flash"
-                  className="w-full px-4 py-3 bg-primary-bg border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent font-mono"
-                />
-                <p className="text-xs text-text-muted mt-1">
-                  This must match the exact model ID from the Gemini API
-                </p>
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-text-primary mb-2">
-                  Description
-                </label>
-                <input
-                  type="text"
-                  value={editModelDescription}
-                  onChange={(e) => setEditModelDescription(e.target.value)}
-                  placeholder="e.g., Fast and efficient model"
-                  className="w-full px-4 py-3 bg-primary-bg border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent"
-                />
-              </div>
-            </div>
-
-            {/* Modal Footer */}
-            <div className="flex items-center justify-end gap-3 p-4 border-t border-border bg-primary-bg">
-              <button
-                onClick={() => setEditingModel(null)}
-                className="btn btn-secondary"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSaveEditedModel}
-                disabled={!editModelName.trim() || !editModelId.trim() || isSavingModel}
-                className="btn btn-primary flex items-center gap-2"
-              >
-                {isSavingModel ? (
-                  <>
-                    <span className="animate-spin">⏳</span>
-                    Saving...
-                  </>
-                ) : (
-                  <>
-                    <Check className="w-4 h-4" />
-                    Save Changes
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <EditModelModal
+        editingModel={editingModel}
+        editModelName={editModelName}
+        setEditModelName={setEditModelName}
+        editModelId={editModelId}
+        setEditModelId={setEditModelId}
+        editModelDescription={editModelDescription}
+        setEditModelDescription={setEditModelDescription}
+        isSavingModel={isSavingModel}
+        onClose={() => setEditingModel(null)}
+        onSave={handleSaveEditedModel}
+      />
     </div>
   );
 }
