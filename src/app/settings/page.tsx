@@ -10,15 +10,22 @@ import {
   Download, 
   Upload,
   FileJson,
-  AlertCircle
+  AlertCircle,
+  Key,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 
 // Setting keys
 const GLOBAL_COMMAND_KEY = "global_command";
+const GEMINI_API_KEY = "gemini_api_key";
 
 export default function SettingsPage() {
   const [globalCommand, setGlobalCommand] = useState('');
   const [originalCommand, setOriginalCommand] = useState('');
+  const [geminiApiKey, setGeminiApiKey] = useState('');
+  const [originalGeminiApiKey, setOriginalGeminiApiKey] = useState('');
+  const [showApiKey, setShowApiKey] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   
@@ -28,16 +35,26 @@ export default function SettingsPage() {
   const [importResult, setImportResult] = useState<{ success: boolean; message: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Fetch current global command
+  // Fetch current settings
   useEffect(() => {
     const fetchSettings = async () => {
       try {
-        const response = await fetch(`/api/settings?key=${GLOBAL_COMMAND_KEY}`);
-        if (response.ok) {
-          const data = await response.json();
+        // Fetch global command
+        const commandResponse = await fetch(`/api/settings?key=${GLOBAL_COMMAND_KEY}`);
+        if (commandResponse.ok) {
+          const data = await commandResponse.json();
           const value = data.value || '';
           setGlobalCommand(value);
           setOriginalCommand(value);
+        }
+
+        // Fetch Gemini API key
+        const apiKeyResponse = await fetch(`/api/settings?key=${GEMINI_API_KEY}`);
+        if (apiKeyResponse.ok) {
+          const data = await apiKeyResponse.json();
+          const value = data.value || '';
+          setGeminiApiKey(value);
+          setOriginalGeminiApiKey(value);
         }
       } catch (error) {
         console.error('Failed to fetch settings:', error);
@@ -46,12 +63,13 @@ export default function SettingsPage() {
     fetchSettings();
   }, []);
 
-  const hasChanges = globalCommand !== originalCommand;
+  const hasChanges = globalCommand !== originalCommand || geminiApiKey !== originalGeminiApiKey;
 
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      const response = await fetch('/api/settings', {
+      // Save global command
+      await fetch('/api/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -60,11 +78,20 @@ export default function SettingsPage() {
         }),
       });
 
-      if (response.ok) {
-        setOriginalCommand(globalCommand);
-        setIsSaved(true);
-        setTimeout(() => setIsSaved(false), 2000);
-      }
+      // Save Gemini API key
+      await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          key: GEMINI_API_KEY,
+          value: geminiApiKey,
+        }),
+      });
+
+      setOriginalCommand(globalCommand);
+      setOriginalGeminiApiKey(geminiApiKey);
+      setIsSaved(true);
+      setTimeout(() => setIsSaved(false), 2000);
     } catch (error) {
       console.error('Failed to save settings:', error);
     } finally {
@@ -219,6 +246,44 @@ export default function SettingsPage() {
             />
             <p className="text-xs text-text-muted">
               Leave empty to hide the command bar from the main dashboard.
+            </p>
+          </div>
+        </div>
+
+        {/* Gemini API Key Section */}
+        <div className="bg-secondary-bg rounded-xl p-6 border border-border">
+          <div className="flex items-center gap-3 mb-4">
+            <Key className="w-5 h-5 text-accent" />
+            <h2 className="text-lg font-semibold text-text-primary">Gemini API Key</h2>
+          </div>
+          
+          <p className="text-sm text-text-secondary mb-4">
+            Enter your Google Gemini API key to enable the JSON Prompt conversion feature. 
+            You can get an API key from the <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">Google AI Studio</a>.
+          </p>
+
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-text-primary">
+              API Key
+            </label>
+            <div className="relative">
+              <input
+                type={showApiKey ? "text" : "password"}
+                value={geminiApiKey}
+                onChange={(e) => setGeminiApiKey(e.target.value)}
+                placeholder="Enter your Gemini API key"
+                className="w-full px-4 py-3 pr-12 bg-primary-bg border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent font-mono"
+              />
+              <button
+                type="button"
+                onClick={() => setShowApiKey(!showApiKey)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-text-muted hover:text-text-primary transition-colors"
+              >
+                {showApiKey ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+              </button>
+            </div>
+            <p className="text-xs text-text-muted">
+              Your API key is stored locally and only used for the JSON prompt conversion feature.
             </p>
           </div>
         </div>

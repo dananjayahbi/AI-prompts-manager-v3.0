@@ -1,11 +1,27 @@
 "use client";
 
+import { useMemo } from "react";
+import Editor from "@monaco-editor/react";
+
 interface PromptEditorProps {
   content: string;
   onChange: (content: string) => void;
   isLoading: boolean;
   hasProject: boolean;
   hasPrompt: boolean;
+}
+
+// Helper to detect if content is JSON
+function isJsonContent(content: string): boolean {
+  if (!content || typeof content !== "string") return false;
+  const trimmed = content.trim();
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return false;
+  try {
+    JSON.parse(trimmed);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export default function PromptEditor({
@@ -15,6 +31,8 @@ export default function PromptEditor({
   hasProject,
   hasPrompt,
 }: PromptEditorProps) {
+  const isJson = useMemo(() => isJsonContent(content), [content]);
+
   if (isLoading) {
     return (
       <div className="flex-1 flex items-center justify-center bg-primary-bg">
@@ -75,15 +93,43 @@ export default function PromptEditor({
     );
   }
 
+  const handleEditorChange = (value: string | undefined) => {
+    if (value !== undefined) {
+      onChange(value);
+    }
+  };
+
   return (
     <div className="flex-1 flex flex-col bg-primary-bg overflow-hidden">
-      <textarea
-        value={content}
-        onChange={(e) => onChange(e.target.value)}
-        className="flex-1 w-full p-6 bg-primary-bg text-text-primary resize-none outline-none text-sm leading-relaxed font-mono"
-        placeholder="Enter your prompt content here..."
-        spellCheck={false}
-      />
+      {isJson ? (
+        <Editor
+          height="100%"
+          defaultLanguage="json"
+          value={content}
+          onChange={handleEditorChange}
+          theme="vs-dark"
+          options={{
+            minimap: { enabled: false },
+            fontSize: 14,
+            lineNumbers: "on",
+            scrollBeyondLastLine: false,
+            automaticLayout: true,
+            formatOnPaste: true,
+            formatOnType: true,
+            tabSize: 2,
+            wordWrap: "on",
+            padding: { top: 16, bottom: 16 },
+          }}
+        />
+      ) : (
+        <textarea
+          value={content}
+          onChange={(e) => onChange(e.target.value)}
+          className="flex-1 w-full p-6 bg-primary-bg text-text-primary resize-none outline-none text-sm leading-relaxed font-mono"
+          placeholder="Enter your prompt content here..."
+          spellCheck={false}
+        />
+      )}
     </div>
   );
 }

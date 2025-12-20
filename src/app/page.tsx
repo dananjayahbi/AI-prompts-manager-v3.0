@@ -9,7 +9,8 @@ import PromptForm from "@/components/shared/PromptForm";
 import CommandPalette from "@/components/ui/CommandPalette";
 import PromptHistory from "@/components/ui/PromptHistory";
 import TrashModal from "@/components/ui/TrashModal";
-import { Copy, Check, Terminal, History, Trash2 } from "lucide-react";
+import JsonPromptModal from "@/components/ui/JsonPromptModal";
+import { Copy, Check, Terminal, History, Trash2, Sparkles } from "lucide-react";
 
 type PromptWithProject = Prompt & { project?: Project };
 
@@ -44,6 +45,7 @@ export default function Home() {
   const [isPromptModalOpen, setIsPromptModalOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isTrashOpen, setIsTrashOpen] = useState(false);
+  const [isJsonModalOpen, setIsJsonModalOpen] = useState(false);
   const [editingPrompt, setEditingPrompt] = useState<PromptWithProject | null>(null);
 
   // Get selected prompt
@@ -393,6 +395,17 @@ export default function Home() {
             )}
           </div>
           <div className="flex items-center gap-2">
+            {/* JSON Prompt Button */}
+            {selectedPrompt && (
+              <button
+                onClick={() => setIsJsonModalOpen(true)}
+                className="btn btn-secondary text-sm flex items-center gap-2"
+                title="Convert to JSON Prompt using AI"
+              >
+                <Sparkles className="w-4 h-4 text-accent" />
+                JSON Prompt
+              </button>
+            )}
             {/* History Button */}
             {selectedPrompt && (
               <button
@@ -516,6 +529,17 @@ export default function Home() {
         onClose={() => setIsTrashOpen(false)}
         onRestore={() => {
           fetchPrompts();
+        }}
+      />
+
+      {/* JSON Prompt Modal */}
+      <JsonPromptModal
+        isOpen={isJsonModalOpen}
+        onClose={() => setIsJsonModalOpen(false)}
+        originalPrompt={editingContent}
+        onAccept={(jsonPrompt) => {
+          setEditingContent(jsonPrompt);
+          setHasUnsavedChanges(true);
         }}
       />
     </div>
