@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
 
     const prompts = await prisma.prompt.findMany({
       where,
-      orderBy: [{ isFavorite: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ isFavorite: "desc" }, { order: "asc" }, { createdAt: "desc" }],
       include: {
         project: true,
       },

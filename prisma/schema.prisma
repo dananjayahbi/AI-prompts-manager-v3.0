@@ -16,6 +16,7 @@ model Project {
   name        String
   description String?
   icon        String   @default("Folder")
+  order       Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   prompts     Prompt[]
@@ -31,6 +32,7 @@ model Prompt {
   highlightColor       String?         @map("highlight_color")
   isDeleted            Boolean         @default(false) @map("is_deleted")
   deletedAt            DateTime?       @map("deleted_at")
+  order                Int             @default(0)
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
   projectId            String          @map("project_id")

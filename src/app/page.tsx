@@ -334,6 +334,7 @@ export default function Home() {
           // The Sidebar handles deletion internally
         }}
         onOpenTrash={() => setIsTrashOpen(true)}
+        onProjectsReordered={setProjects}
       />
 
       {/* Prompts Panel (sub-sidebar) */}
@@ -347,6 +348,7 @@ export default function Home() {
           onDeletePrompt={handleDeletePrompt}
           onToggleFavorite={handleToggleFavorite}
           onEditPrompt={handleEditPromptDetails}
+          onPromptsReordered={setPrompts}
         />
       )}
 

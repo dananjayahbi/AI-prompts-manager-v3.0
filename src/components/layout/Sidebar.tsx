@@ -2,16 +2,24 @@
 
 import { useState } from 'react';
 import * as LucideIcons from 'lucide-react';
-import { LucideIcon } from 'lucide-react';
 import { Project } from '@/generated/prisma';
 import ProjectForm from '../shared/ProjectForm';
-
-// Helper to get icon component by name
-const getIconComponent = (iconName: string | null): LucideIcon => {
-  if (!iconName) return LucideIcons.Folder;
-  const IconComponent = (LucideIcons as unknown as Record<string, LucideIcon>)[iconName];
-  return IconComponent || LucideIcons.Folder;
-};
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import SortableProjectItem from '../ui/SortableProjectItem';
 
 interface SidebarProps {
   projects: Project[];
@@ -21,6 +29,7 @@ interface SidebarProps {
   onProjectUpdated: () => void;
   onProjectDeleted: () => void;
   onOpenTrash?: () => void;
+  onProjectsReordered?: (projects: Project[]) => void;
 }
 
 export default function Sidebar({
@@ -31,9 +40,52 @@ export default function Sidebar({
   onProjectUpdated,
   onProjectDeleted,
   onOpenTrash,
+  onProjectsReordered,
 }: SidebarProps) {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
+
+  // DnD sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  const handleDragEnd = async (event: DragEndEvent) => {
+    const { active, over } = event;
+
+    if (over && active.id !== over.id) {
+      const oldIndex = projects.findIndex((p) => p.id === active.id);
+      const newIndex = projects.findIndex((p) => p.id === over.id);
+
+      const reorderedProjects = arrayMove(projects, oldIndex, newIndex);
+      
+      // Update local state immediately for smooth UX
+      if (onProjectsReordered) {
+        onProjectsReordered(reorderedProjects);
+      }
+
+      // Persist to database
+      try {
+        await fetch('/api/reorder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'projects',
+            items: reorderedProjects.map((p, index) => ({ id: p.id, order: index })),
+          }),
+        });
+      } catch (error) {
+        console.error('Failed to save project order:', error);
+      }
+    }
+  };
 
   const handleCreateProject = async (data: { name: string; description: string; icon: string }) => {
     try {
@@ -126,54 +178,30 @@ export default function Sidebar({
                 No projects yet. Create one to get started!
               </p>
             ) : (
-              projects.map((project) => {
-                const IconComponent = getIconComponent(project.icon);
-                return (
-                  <div
-                    key={project.id}
-                    onClick={() => onSelectProject(project.id)}
-                    className={`group flex items-center gap-3 p-2.5 rounded-lg cursor-pointer transition-all ${
-                      selectedProjectId === project.id
-                        ? 'bg-accent text-white'
-                        : 'hover:bg-secondary-bg text-text-primary'
-                    }`}
-                  >
-                    <IconComponent className="w-5 h-5 shrink-0" />
-                    <span className="flex-1 truncate text-sm font-medium">{project.name}</span>
-                    
-                    {/* Action Buttons */}
-                    <div className={`flex items-center gap-1 ${
-                      selectedProjectId === project.id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                    } transition-opacity`}>
-                      <button
-                        onClick={(e) => openEditModal(project, e)}
-                        className={`p-1 rounded ${
-                          selectedProjectId === project.id
-                            ? 'hover:bg-white/20'
-                            : 'hover:bg-border'
-                        }`}
-                        title="Edit Project"
-                      >
-                        <LucideIcons.Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteProject(project.id);
-                        }}
-                        className={`p-1 rounded ${
-                          selectedProjectId === project.id
-                            ? 'hover:bg-white/20 text-white'
-                            : 'hover:bg-red-500/20 text-red-400'
-                        }`}
-                        title="Delete Project"
-                      >
-                        <LucideIcons.Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={handleDragEnd}
+              >
+                <SortableContext
+                  items={projects.map((p) => p.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  {projects.map((project) => (
+                    <SortableProjectItem
+                      key={project.id}
+                      project={project}
+                      isSelected={selectedProjectId === project.id}
+                      onSelect={() => onSelectProject(project.id)}
+                      onEdit={(e) => openEditModal(project, e)}
+                      onDelete={(e) => {
+                        e.stopPropagation();
+                        handleDeleteProject(project.id);
+                      }}
+                    />
+                  ))}
+                </SortableContext>
+              </DndContext>
             )}
           </div>
         </div>

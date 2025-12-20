@@ -1,8 +1,22 @@
 "use client";
 
 import { Prompt } from "@/generated/prisma";
-import FavoriteButton from "../ui/FavoriteButton";
-import { Pencil } from "lucide-react";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import SortablePromptItem from "../ui/SortablePromptItem";
 
 interface PromptsPanelProps {
   prompts: Prompt[];
@@ -13,6 +27,7 @@ interface PromptsPanelProps {
   onDeletePrompt: (promptId: string) => void;
   onToggleFavorite: (promptId: string, isFavorite: boolean) => void;
   onEditPrompt?: (prompt: Prompt) => void;
+  onPromptsReordered?: (prompts: Prompt[]) => void;
 }
 
 export default function PromptsPanel({
@@ -24,7 +39,50 @@ export default function PromptsPanel({
   onDeletePrompt,
   onToggleFavorite,
   onEditPrompt,
+  onPromptsReordered,
 }: PromptsPanelProps) {
+  // DnD sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  const handleDragEnd = async (event: DragEndEvent) => {
+    const { active, over } = event;
+
+    if (over && active.id !== over.id) {
+      const oldIndex = prompts.findIndex((p) => p.id === active.id);
+      const newIndex = prompts.findIndex((p) => p.id === over.id);
+
+      const reorderedPrompts = arrayMove(prompts, oldIndex, newIndex);
+
+      // Update local state immediately for smooth UX
+      if (onPromptsReordered) {
+        onPromptsReordered(reorderedPrompts);
+      }
+
+      // Persist to database
+      try {
+        await fetch("/api/reorder", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "prompts",
+            items: reorderedPrompts.map((p, index) => ({ id: p.id, order: index })),
+          }),
+        });
+      } catch (error) {
+        console.error("Failed to save prompt order:", error);
+      }
+    }
+  };
+
   return (
     <aside className="w-64 h-screen bg-primary-bg border-r border-border flex flex-col">
       {/* Header */}
@@ -72,51 +130,36 @@ export default function PromptsPanel({
           </div>
         ) : (
           <div className="py-1">
-            {prompts.map((prompt) => (
-              <div
-                key={prompt.id}
-                className={`group flex items-center gap-2 px-3 py-2 cursor-pointer transition-colors ${
-                  selectedPromptId === prompt.id
-                    ? "bg-accent/20 border-l-2 border-accent"
-                    : "hover:bg-secondary-bg border-l-2 border-transparent"
-                }`}
-                onClick={() => onSelectPrompt(prompt.id)}
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleDragEnd}
+            >
+              <SortableContext
+                items={prompts.map((p) => p.id)}
+                strategy={verticalListSortingStrategy}
               >
-                {/* Highlight color indicator */}
-                {prompt.highlightColor && (
-                  <div
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: prompt.highlightColor }}
+                {prompts.map((prompt) => (
+                  <SortablePromptItem
+                    key={prompt.id}
+                    prompt={prompt}
+                    isSelected={selectedPromptId === prompt.id}
+                    onSelect={() => onSelectPrompt(prompt.id)}
+                    onEdit={
+                      onEditPrompt
+                        ? (e) => {
+                            e.stopPropagation();
+                            onEditPrompt(prompt);
+                          }
+                        : undefined
+                    }
+                    onToggleFavorite={() =>
+                      onToggleFavorite(prompt.id, !prompt.isFavorite)
+                    }
                   />
-                )}
-                
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-text-primary truncate">
-                    {prompt.title}
-                  </p>
-                </div>
-
-                {/* Actions */}
-                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                  {onEditPrompt && (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onEditPrompt(prompt);
-                      }}
-                      className="p-1 rounded hover:bg-border transition-colors"
-                      title="Edit prompt details"
-                    >
-                      <Pencil className="w-3.5 h-3.5 text-text-muted hover:text-text-primary" />
-                    </button>
-                  )}
-                  <FavoriteButton
-                    isFavorite={prompt.isFavorite}
-                    onToggle={() => onToggleFavorite(prompt.id, !prompt.isFavorite)}
-                  />
-                </div>
-              </div>
-            ))}
+                ))}
+              </SortableContext>
+            </DndContext>
           </div>
         )}
       </div>
