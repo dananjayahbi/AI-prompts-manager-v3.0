@@ -20,6 +20,7 @@ interface SidebarProps {
   onProjectCreated: () => void;
   onProjectUpdated: () => void;
   onProjectDeleted: () => void;
+  onOpenTrash?: () => void;
 }
 
 export default function Sidebar({
@@ -29,6 +30,7 @@ export default function Sidebar({
   onProjectCreated,
   onProjectUpdated,
   onProjectDeleted,
+  onOpenTrash,
 }: SidebarProps) {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
@@ -178,7 +180,16 @@ export default function Sidebar({
       </div>
 
       {/* Settings Navigation */}
-      <div className="p-3 border-t border-border">
+      <div className="p-3 border-t border-border space-y-1">
+        {onOpenTrash && (
+          <button
+            onClick={onOpenTrash}
+            className="w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-secondary-bg text-text-secondary hover:text-text-primary transition-colors"
+          >
+            <LucideIcons.Trash2 className="w-5 h-5" />
+            <span className="text-sm font-medium">Trash</span>
+          </button>
+        )}
         <a
           href="/settings"
           className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-secondary-bg text-text-secondary hover:text-text-primary transition-colors"

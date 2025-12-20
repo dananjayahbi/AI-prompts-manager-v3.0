@@ -7,7 +7,9 @@ import PromptsPanel from "@/components/layout/PromptsPanel";
 import PromptEditor from "@/components/layout/PromptEditor";
 import PromptForm from "@/components/shared/PromptForm";
 import CommandPalette from "@/components/ui/CommandPalette";
-import { Copy, Check, Terminal } from "lucide-react";
+import PromptHistory from "@/components/ui/PromptHistory";
+import TrashModal from "@/components/ui/TrashModal";
+import { Copy, Check, Terminal, History, Trash2 } from "lucide-react";
 
 type PromptWithProject = Prompt & { project?: Project };
 
@@ -40,6 +42,8 @@ export default function Home() {
 
   // Modal states
   const [isPromptModalOpen, setIsPromptModalOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isTrashOpen, setIsTrashOpen] = useState(false);
 
   // Get selected prompt
   const selectedPrompt = prompts.find((p) => p.id === selectedPromptId);
@@ -305,6 +309,7 @@ export default function Home() {
           // Clear selection if the deleted project was selected
           // The Sidebar handles deletion internally
         }}
+        onOpenTrash={() => setIsTrashOpen(true)}
       />
 
       {/* Prompts Panel (sub-sidebar) */}
@@ -361,6 +366,17 @@ export default function Home() {
             )}
           </div>
           <div className="flex items-center gap-2">
+            {/* History Button */}
+            {selectedPrompt && (
+              <button
+                onClick={() => setIsHistoryOpen(true)}
+                className="btn btn-secondary text-sm flex items-center gap-2"
+                title="View version history"
+              >
+                <History className="w-4 h-4" />
+                History
+              </button>
+            )}
             {/* Copy to Clipboard Button */}
             {selectedPrompt && (
               <button
@@ -442,6 +458,35 @@ export default function Home() {
         onNewPrompt={handleCreatePrompt}
         onSave={handleSaveAll}
         onCopy={handleCopyToClipboard}
+      />
+
+      {/* Prompt History Modal */}
+      <PromptHistory
+        isOpen={isHistoryOpen}
+        onClose={() => setIsHistoryOpen(false)}
+        promptId={selectedPromptId}
+        promptTitle={selectedPrompt?.title || ''}
+        onRestore={() => {
+          fetchPrompts();
+          // Refresh the editing content
+          if (selectedPromptId) {
+            fetch(`/api/prompts/${selectedPromptId}`)
+              .then(res => res.json())
+              .then(data => {
+                setEditingTitle(data.title);
+                setEditingContent(data.contentRegularPrompt);
+              });
+          }
+        }}
+      />
+
+      {/* Trash Modal */}
+      <TrashModal
+        isOpen={isTrashOpen}
+        onClose={() => setIsTrashOpen(false)}
+        onRestore={() => {
+          fetchPrompts();
+        }}
       />
     </div>
   );

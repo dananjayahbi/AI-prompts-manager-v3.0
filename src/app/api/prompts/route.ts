@@ -8,12 +8,19 @@ export async function GET(request: NextRequest) {
     const projectId = searchParams.get("projectId");
     const search = searchParams.get("search");
     const favoritesOnly = searchParams.get("favorites") === "true";
+    const includeDeleted = searchParams.get("includeDeleted") === "true";
 
     const where: {
       projectId?: string;
       isFavorite?: boolean;
+      isDeleted?: boolean;
       OR?: { title: { contains: string } }[] | { contentRegularPrompt: { contains: string } }[];
     } = {};
+
+    // By default, exclude soft-deleted prompts
+    if (!includeDeleted) {
+      where.isDeleted = false;
+    }
 
     if (projectId) {
       where.projectId = projectId;
@@ -91,6 +98,18 @@ export async function POST(request: NextRequest) {
       },
       include: {
         project: true,
+      },
+    });
+
+    // Create initial version
+    await prisma.promptVersion.create({
+      data: {
+        title,
+        contentRegularPrompt,
+        contentJsonPrompt: contentJsonPrompt || null,
+        versionNumber: 1,
+        changeType: "create",
+        promptId: prompt.id,
       },
     });
 

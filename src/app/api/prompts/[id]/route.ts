@@ -13,6 +13,10 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       where: { id },
       include: {
         project: true,
+        versions: {
+          orderBy: { versionNumber: 'desc' },
+          take: 10, // Last 10 versions
+        },
       },
     });
 
@@ -47,6 +51,18 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       highlightColor,
     } = body;
 
+    // Get current prompt state before update (for version tracking)
+    const currentPrompt = await prisma.prompt.findUnique({
+      where: { id },
+    });
+
+    if (!currentPrompt) {
+      return NextResponse.json(
+        { error: "Prompt not found" },
+        { status: 404 }
+      );
+    }
+
     const updateData: {
       title?: string;
       contentRegularPrompt?: string;
@@ -65,6 +81,12 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     if (isFavorite !== undefined) updateData.isFavorite = isFavorite;
     if (highlightColor !== undefined) updateData.highlightColor = highlightColor;
 
+    // Check if content or title changed (for version tracking)
+    const contentChanged = 
+      (title !== undefined && title !== currentPrompt.title) ||
+      (contentRegularPrompt !== undefined && contentRegularPrompt !== currentPrompt.contentRegularPrompt) ||
+      (contentJsonPrompt !== undefined && contentJsonPrompt !== currentPrompt.contentJsonPrompt);
+
     const prompt = await prisma.prompt.update({
       where: { id },
       data: updateData,
@@ -72,6 +94,25 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         project: true,
       },
     });
+
+    // Create a new version if content changed
+    if (contentChanged) {
+      const latestVersion = await prisma.promptVersion.findFirst({
+        where: { promptId: id },
+        orderBy: { versionNumber: 'desc' },
+      });
+
+      await prisma.promptVersion.create({
+        data: {
+          title: prompt.title,
+          contentRegularPrompt: prompt.contentRegularPrompt,
+          contentJsonPrompt: prompt.contentJsonPrompt,
+          versionNumber: (latestVersion?.versionNumber || 0) + 1,
+          changeType: "update",
+          promptId: id,
+        },
+      });
+    }
 
     return NextResponse.json(prompt);
   } catch (error) {
@@ -83,15 +124,59 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   }
 }
 
-// DELETE a prompt
+// DELETE a prompt (soft delete)
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
-    await prisma.prompt.delete({
+    const { searchParams } = new URL(request.url);
+    const permanent = searchParams.get("permanent") === "true";
+
+    if (permanent) {
+      // Permanent delete - completely remove from database
+      await prisma.prompt.delete({
+        where: { id },
+      });
+      return NextResponse.json({ message: "Prompt permanently deleted" });
+    }
+
+    // Soft delete - mark as deleted
+    const currentPrompt = await prisma.prompt.findUnique({
       where: { id },
     });
 
-    return NextResponse.json({ message: "Prompt deleted successfully" });
+    if (!currentPrompt) {
+      return NextResponse.json(
+        { error: "Prompt not found" },
+        { status: 404 }
+      );
+    }
+
+    // Create a version before soft-delete
+    const latestVersion = await prisma.promptVersion.findFirst({
+      where: { promptId: id },
+      orderBy: { versionNumber: 'desc' },
+    });
+
+    await prisma.promptVersion.create({
+      data: {
+        title: currentPrompt.title,
+        contentRegularPrompt: currentPrompt.contentRegularPrompt,
+        contentJsonPrompt: currentPrompt.contentJsonPrompt,
+        versionNumber: (latestVersion?.versionNumber || 0) + 1,
+        changeType: "delete",
+        promptId: id,
+      },
+    });
+
+    await prisma.prompt.update({
+      where: { id },
+      data: {
+        isDeleted: true,
+        deletedAt: new Date(),
+      },
+    });
+
+    return NextResponse.json({ message: "Prompt moved to trash" });
   } catch (error) {
     console.error("Failed to delete prompt:", error);
     return NextResponse.json(
