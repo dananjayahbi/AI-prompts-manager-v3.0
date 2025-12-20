@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { createPromptVersion } from "@/lib/utils/versionManager";
 
 // GET all prompts (with optional project filter and search)
 export async function GET(request: NextRequest) {
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
       projectId?: string;
       isFavorite?: boolean;
       isDeleted?: boolean;
-      OR?: { title: { contains: string } }[] | { contentRegularPrompt: { contains: string } }[];
+      OR?: Array<{ title: { contains: string } } | { contentRegularPrompt: { contains: string } }>;
     } = {};
 
     // By default, exclude soft-deleted prompts
@@ -101,16 +102,13 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Create initial version
-    await prisma.promptVersion.create({
-      data: {
-        title,
-        contentRegularPrompt,
-        contentJsonPrompt: contentJsonPrompt || null,
-        versionNumber: 1,
-        changeType: "create",
-        promptId: prompt.id,
-      },
+    // Create initial version (with cleanup of old versions)
+    await createPromptVersion({
+      promptId: prompt.id,
+      title,
+      contentRegularPrompt,
+      contentJsonPrompt: contentJsonPrompt || null,
+      changeType: "create",
     });
 
     return NextResponse.json(prompt, { status: 201 });

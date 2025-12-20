@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { createPromptVersion } from "@/lib/utils/versionManager";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -63,22 +64,13 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    // Get latest version number
-    const latestVersion = await prisma.promptVersion.findFirst({
-      where: { promptId: id },
-      orderBy: { versionNumber: 'desc' },
-    });
-
-    // Create a new version (the restoration)
-    await prisma.promptVersion.create({
-      data: {
-        title: version.title,
-        contentRegularPrompt: version.contentRegularPrompt,
-        contentJsonPrompt: version.contentJsonPrompt,
-        versionNumber: (latestVersion?.versionNumber || 0) + 1,
-        changeType: "restore",
-        promptId: id,
-      },
+    // Create a new version (the restoration) with cleanup of old versions
+    await createPromptVersion({
+      promptId: id,
+      title: version.title,
+      contentRegularPrompt: version.contentRegularPrompt,
+      contentJsonPrompt: version.contentJsonPrompt,
+      changeType: "restore",
     });
 
     // Update the prompt with the restored content

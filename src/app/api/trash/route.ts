@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { createPromptVersion } from "@/lib/utils/versionManager";
 
 // GET all soft-deleted prompts
 export async function GET() {
@@ -53,22 +54,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Get latest version number
-    const latestVersion = await prisma.promptVersion.findFirst({
-      where: { promptId },
-      orderBy: { versionNumber: 'desc' },
-    });
-
-    // Create a restore version
-    await prisma.promptVersion.create({
-      data: {
-        title: prompt.title,
-        contentRegularPrompt: prompt.contentRegularPrompt,
-        contentJsonPrompt: prompt.contentJsonPrompt,
-        versionNumber: (latestVersion?.versionNumber || 0) + 1,
-        changeType: "restore",
-        promptId,
-      },
+    // Create a restore version (with cleanup of old versions)
+    await createPromptVersion({
+      promptId,
+      title: prompt.title,
+      contentRegularPrompt: prompt.contentRegularPrompt,
+      contentJsonPrompt: prompt.contentJsonPrompt,
+      changeType: "restore",
     });
 
     // Restore the prompt

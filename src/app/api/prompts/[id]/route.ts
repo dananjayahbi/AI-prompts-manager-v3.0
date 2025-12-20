@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { createPromptVersion } from "@/lib/utils/versionManager";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -95,22 +96,14 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       },
     });
 
-    // Create a new version if content changed
+    // Create a new version if content changed (with cleanup of old versions)
     if (contentChanged) {
-      const latestVersion = await prisma.promptVersion.findFirst({
-        where: { promptId: id },
-        orderBy: { versionNumber: 'desc' },
-      });
-
-      await prisma.promptVersion.create({
-        data: {
-          title: prompt.title,
-          contentRegularPrompt: prompt.contentRegularPrompt,
-          contentJsonPrompt: prompt.contentJsonPrompt,
-          versionNumber: (latestVersion?.versionNumber || 0) + 1,
-          changeType: "update",
-          promptId: id,
-        },
+      await createPromptVersion({
+        promptId: id,
+        title: prompt.title,
+        contentRegularPrompt: prompt.contentRegularPrompt,
+        contentJsonPrompt: prompt.contentJsonPrompt,
+        changeType: "update",
       });
     }
 
@@ -151,21 +144,13 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    // Create a version before soft-delete
-    const latestVersion = await prisma.promptVersion.findFirst({
-      where: { promptId: id },
-      orderBy: { versionNumber: 'desc' },
-    });
-
-    await prisma.promptVersion.create({
-      data: {
-        title: currentPrompt.title,
-        contentRegularPrompt: currentPrompt.contentRegularPrompt,
-        contentJsonPrompt: currentPrompt.contentJsonPrompt,
-        versionNumber: (latestVersion?.versionNumber || 0) + 1,
-        changeType: "delete",
-        promptId: id,
-      },
+    // Create a version before soft-delete (with cleanup of old versions)
+    await createPromptVersion({
+      promptId: id,
+      title: currentPrompt.title,
+      contentRegularPrompt: currentPrompt.contentRegularPrompt,
+      contentJsonPrompt: currentPrompt.contentJsonPrompt,
+      changeType: "delete",
     });
 
     await prisma.prompt.update({
