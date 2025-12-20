@@ -10,7 +10,7 @@ import CommandPalette from "@/components/ui/CommandPalette";
 import PromptHistory from "@/components/ui/PromptHistory";
 import TrashModal from "@/components/ui/TrashModal";
 import JsonPromptModal from "@/components/ui/JsonPromptModal";
-import { Copy, Check, Terminal, History, Trash2, Sparkles } from "lucide-react";
+import { Copy, Check, Terminal, History, Trash2, Sparkles, Loader2 } from "lucide-react";
 
 type PromptWithProject = Prompt & { project?: Project };
 
@@ -36,6 +36,7 @@ export default function Home() {
 
   // Auto-save ref to track if save is in progress
   const isSavingRef = useRef(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   // Current prompt content for editing
   const [editingContent, setEditingContent] = useState("");
@@ -178,6 +179,7 @@ export default function Home() {
     if (!selectedPrompt || !hasUnsavedChanges || isSavingRef.current) return;
 
     isSavingRef.current = true;
+    setIsSaving(true);
     try {
       const response = await fetch(`/api/prompts/${selectedPrompt.id}`, {
         method: "PUT",
@@ -195,6 +197,7 @@ export default function Home() {
       console.error("Failed to save prompt:", error);
     } finally {
       isSavingRef.current = false;
+      setIsSaving(false);
     }
   }, [selectedPrompt, hasUnsavedChanges, editingTitle, editingContent, fetchPrompts]);
 
@@ -448,18 +451,27 @@ export default function Home() {
             {/* Save Button with Status Indicator */}
             <button
               onClick={handleSaveAll}
-              disabled={!hasUnsavedChanges}
+              disabled={!hasUnsavedChanges || isSaving}
               className={`btn text-sm flex items-center gap-2 ${
-                hasUnsavedChanges 
+                hasUnsavedChanges && !isSaving
                   ? "btn-primary" 
                   : "bg-secondary-bg border border-border text-text-secondary cursor-not-allowed opacity-70"
               }`}
             >
-              {/* Status Dot */}
-              <span className={`w-2 h-2 rounded-full ${
-                hasUnsavedChanges ? "bg-red-500" : "bg-green-500"
-              }`} />
-              {hasUnsavedChanges ? "Save" : "All Saved"}
+              {isSaving ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  {/* Status Dot */}
+                  <span className={`w-2 h-2 rounded-full ${
+                    hasUnsavedChanges ? "bg-red-500" : "bg-green-500"
+                  }`} />
+                  {hasUnsavedChanges ? "Save" : "All Saved"}
+                </>
+              )}
             </button>
           </div>
         </header>

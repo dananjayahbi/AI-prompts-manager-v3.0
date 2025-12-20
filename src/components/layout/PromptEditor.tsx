@@ -38,24 +38,33 @@ export default function PromptEditor({
 }: PromptEditorProps) {
   const isJson = useMemo(() => isJsonContent(content), [content]);
   const [useMonaco, setUseMonaco] = useState(forceMonaco || isJson);
+  // Track if user has manually toggled the mode - prevents auto-switch override
+  const [manualOverride, setManualOverride] = useState(false);
 
   // Update mode when content changes to JSON or when forceMonaco changes
   useEffect(() => {
     if (forceMonaco) {
       setUseMonaco(true);
+      setManualOverride(false);
     }
   }, [forceMonaco]);
 
-  // Auto-detect JSON when content changes
+  // Auto-detect JSON when content changes - but respect manual override
   useEffect(() => {
-    if (isJson && !useMonaco) {
+    if (isJson && !useMonaco && !manualOverride) {
       setUseMonaco(true);
     }
-  }, [isJson, useMonaco]);
+  }, [isJson, useMonaco, manualOverride]);
+
+  // Reset manual override when content changes significantly (e.g., switching prompts)
+  useEffect(() => {
+    setManualOverride(false);
+  }, [hasPrompt]);
 
   const toggleMode = () => {
     const newMode = !useMonaco;
     setUseMonaco(newMode);
+    setManualOverride(true); // User has manually toggled, respect their choice
     onModeChange?.(newMode);
   };
 
