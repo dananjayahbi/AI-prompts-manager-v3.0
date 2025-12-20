@@ -57,6 +57,13 @@ export default function SettingsPage() {
   const [newModelDescription, setNewModelDescription] = useState('');
   const [isAddingModel, setIsAddingModel] = useState(false);
   
+  // Edit model state
+  const [editingModel, setEditingModel] = useState<AIModel | null>(null);
+  const [editModelName, setEditModelName] = useState('');
+  const [editModelId, setEditModelId] = useState('');
+  const [editModelDescription, setEditModelDescription] = useState('');
+  const [isSavingModel, setIsSavingModel] = useState(false);
+  
   // System Prompt state
   const [systemPrompt, setSystemPrompt] = useState('');
   const [originalSystemPrompt, setOriginalSystemPrompt] = useState('');
@@ -245,6 +252,45 @@ export default function SettingsPage() {
       console.error('Failed to delete model:', error);
     }
   }, []);
+
+  // Open edit model modal
+  const openEditModelModal = (model: AIModel) => {
+    setEditingModel(model);
+    setEditModelName(model.name);
+    setEditModelId(model.modelId);
+    setEditModelDescription(model.description || '');
+  };
+
+  // Save edited model
+  const handleSaveEditedModel = async () => {
+    if (!editingModel || !editModelName.trim() || !editModelId.trim()) return;
+    
+    setIsSavingModel(true);
+    try {
+      const response = await fetch('/api/ai-models', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: editingModel.id,
+          name: editModelName.trim(),
+          modelId: editModelId.trim(),
+          description: editModelDescription.trim() || null,
+        }),
+      });
+
+      if (response.ok) {
+        const updatedModel = await response.json();
+        setAiModels(prev => prev.map(m => 
+          m.id === editingModel.id ? updatedModel : m
+        ));
+        setEditingModel(null);
+      }
+    } catch (error) {
+      console.error('Failed to update model:', error);
+    } finally {
+      setIsSavingModel(false);
+    }
+  };
 
   // Open system prompt modal
   const openSystemPromptModal = () => {
@@ -563,21 +609,28 @@ export default function SettingsPage() {
                           : 'bg-primary-bg border-border'
                       }`}
                     >
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-medium text-text-primary">{model.name}</span>
                           <span className="text-xs px-2 py-0.5 bg-secondary-bg rounded text-text-muted">
                             {model.provider}
                           </span>
-                          <span className="text-xs text-text-muted font-mono">
+                          <span className="text-xs text-text-muted font-mono truncate">
                             {model.modelId}
                           </span>
                         </div>
-                        <p className="text-sm text-text-muted mt-1">
+                        <p className="text-sm text-text-muted mt-1 truncate">
                           {model.description || 'No description'}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          onClick={() => openEditModelModal(model)}
+                          className="p-2 text-text-muted hover:text-accent transition-colors"
+                          title="Edit model"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
                         <button
                           onClick={() => handleDeleteModel(model.id)}
                           className="p-2 text-text-muted hover:text-red-400 transition-colors"
@@ -810,6 +863,99 @@ export default function SettingsPage() {
                   Apply Changes
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Model Modal */}
+      {editingModel && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+          <div className="bg-secondary-bg rounded-xl border border-border w-full max-w-lg mx-4 overflow-hidden">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between p-4 border-b border-border">
+              <div className="flex items-center gap-3">
+                <Bot className="w-5 h-5 text-accent" />
+                <h2 className="text-lg font-semibold text-text-primary">Edit AI Model</h2>
+              </div>
+              <button
+                onClick={() => setEditingModel(null)}
+                className="p-2 rounded-lg hover:bg-primary-bg text-text-muted hover:text-text-primary transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-text-primary mb-2">
+                  Display Name *
+                </label>
+                <input
+                  type="text"
+                  value={editModelName}
+                  onChange={(e) => setEditModelName(e.target.value)}
+                  placeholder="e.g., Gemini 2.5 Flash"
+                  className="w-full px-4 py-3 bg-primary-bg border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent"
+                />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-text-primary mb-2">
+                  Model ID *
+                </label>
+                <input
+                  type="text"
+                  value={editModelId}
+                  onChange={(e) => setEditModelId(e.target.value)}
+                  placeholder="e.g., gemini-2.5-flash"
+                  className="w-full px-4 py-3 bg-primary-bg border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent font-mono"
+                />
+                <p className="text-xs text-text-muted mt-1">
+                  This must match the exact model ID from the Gemini API
+                </p>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-text-primary mb-2">
+                  Description
+                </label>
+                <input
+                  type="text"
+                  value={editModelDescription}
+                  onChange={(e) => setEditModelDescription(e.target.value)}
+                  placeholder="e.g., Fast and efficient model"
+                  className="w-full px-4 py-3 bg-primary-bg border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent"
+                />
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex items-center justify-end gap-3 p-4 border-t border-border bg-primary-bg">
+              <button
+                onClick={() => setEditingModel(null)}
+                className="btn btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSaveEditedModel}
+                disabled={!editModelName.trim() || !editModelId.trim() || isSavingModel}
+                className="btn btn-primary flex items-center gap-2"
+              >
+                {isSavingModel ? (
+                  <>
+                    <span className="animate-spin">⏳</span>
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <Check className="w-4 h-4" />
+                    Save Changes
+                  </>
+                )}
+              </button>
             </div>
           </div>
         </div>
