@@ -58,23 +58,6 @@ const DEFAULT_MODELS = [
     isActive: false,
     order: 4,
   },
-  // 1.5 models
-  {
-    name: "Gemini 1.5 Flash",
-    modelId: "gemini-1.5-flash",
-    provider: "gemini",
-    description: "Lightweight and fast",
-    isActive: false,
-    order: 5,
-  },
-  {
-    name: "Gemini 1.5 Pro",
-    modelId: "gemini-1.5-pro",
-    provider: "gemini",
-    description: "More capable for complex tasks",
-    isActive: false,
-    order: 6,
-  },
   // Gemma models (open source)
   {
     name: "Gemma 3 27B",
