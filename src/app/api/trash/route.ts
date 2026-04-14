@@ -59,7 +59,6 @@ export async function POST(request: NextRequest) {
       promptId,
       title: prompt.title,
       contentRegularPrompt: prompt.contentRegularPrompt,
-      contentJsonPrompt: prompt.contentJsonPrompt,
       changeType: "restore",
     });
 

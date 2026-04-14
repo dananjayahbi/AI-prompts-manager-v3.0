@@ -69,7 +69,6 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       promptId: id,
       title: version.title,
       contentRegularPrompt: version.contentRegularPrompt,
-      contentJsonPrompt: version.contentJsonPrompt,
       changeType: "restore",
     });
 
@@ -79,7 +78,6 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       data: {
         title: version.title,
         contentRegularPrompt: version.contentRegularPrompt,
-        contentJsonPrompt: version.contentJsonPrompt,
         isDeleted: false, // Also un-delete if it was deleted
         deletedAt: null,
       },

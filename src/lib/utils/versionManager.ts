@@ -6,7 +6,6 @@ interface CreateVersionParams {
   promptId: string;
   title: string;
   contentRegularPrompt: string;
-  contentJsonPrompt: string | null;
   changeType: 'create' | 'update' | 'delete' | 'restore';
 }
 
@@ -18,7 +17,6 @@ export async function createPromptVersion({
   promptId,
   title,
   contentRegularPrompt,
-  contentJsonPrompt,
   changeType,
 }: CreateVersionParams) {
   // Get the latest version number
@@ -34,7 +32,6 @@ export async function createPromptVersion({
     data: {
       title,
       contentRegularPrompt,
-      contentJsonPrompt,
       versionNumber: newVersionNumber,
       changeType,
       promptId,

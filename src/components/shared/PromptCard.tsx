@@ -22,12 +22,6 @@ export default function PromptCard({
     navigator.clipboard.writeText(prompt.contentRegularPrompt);
   };
 
-  const handleCopyJson = () => {
-    if (prompt.contentJsonPrompt) {
-      navigator.clipboard.writeText(prompt.contentJsonPrompt);
-    }
-  };
-
   return (
     <div
       className="card group transition-all hover:border-accent"
@@ -81,28 +75,6 @@ export default function PromptCard({
             </svg>
             Copy
           </button>
-          {prompt.contentJsonPrompt && (
-            <button
-              onClick={handleCopyJson}
-              className="text-xs text-text-muted hover:text-accent transition-colors flex items-center gap-1"
-              title="Copy JSON Prompt"
-            >
-              <svg
-                className="w-3.5 h-3.5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"
-                />
-              </svg>
-              JSON
-            </button>
-          )}
         </div>
 
         <div className="hidden group-hover:flex items-center gap-2">

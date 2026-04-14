@@ -27,7 +27,6 @@ model Prompt {
   id                   String          @id @default(cuid())
   title                String
   contentRegularPrompt String          @map("content_regular_prompt")
-  contentJsonPrompt    String?         @map("content_json_prompt")
   isFavorite           Boolean         @default(false) @map("is_favorite")
   highlightColor       String?         @map("highlight_color")
   isDeleted            Boolean         @default(false) @map("is_deleted")
@@ -47,7 +46,6 @@ model PromptVersion {
   id                   String   @id @default(cuid())
   title                String
   contentRegularPrompt String   @map("content_regular_prompt")
-  contentJsonPrompt    String?  @map("content_json_prompt")
   versionNumber        Int      @map("version_number")
   changeType           String   @map("change_type") // "create", "update", "delete", "restore"
   createdAt            DateTime @default(now())
@@ -67,26 +65,4 @@ model Setting {
   updatedAt DateTime @updatedAt
 }
 
-// AIModel model - stores available AI models for text generation
-model AIModel {
-  id          String   @id @default(cuid())
-  name        String
-  modelId     String   @unique @map("model_id")
-  provider    String   @default("gemini")
-  isActive    Boolean  @default(true) @map("is_active")
-  description String?
-  order       Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
 
-// APIUsage model - tracks API request usage for rate limiting
-model APIUsage {
-  id              String   @id @default(cuid())
-  modelId         String   @map("model_id")
-  estimatedTokens Int      @default(0) @map("estimated_tokens")
-  timestamp       DateTime @default(now())
-
-  @@index([modelId])
-  @@index([timestamp])
-}

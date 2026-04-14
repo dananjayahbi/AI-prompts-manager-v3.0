@@ -63,7 +63,6 @@ export async function POST(request: NextRequest) {
     const {
       title,
       contentRegularPrompt,
-      contentJsonPrompt,
       projectId,
       highlightColor,
     } = body;
@@ -93,7 +92,6 @@ export async function POST(request: NextRequest) {
       data: {
         title,
         contentRegularPrompt,
-        contentJsonPrompt: contentJsonPrompt || null,
         projectId,
         highlightColor: highlightColor || null,
       },
@@ -107,7 +105,6 @@ export async function POST(request: NextRequest) {
       promptId: prompt.id,
       title,
       contentRegularPrompt,
-      contentJsonPrompt: contentJsonPrompt || null,
       changeType: "create",
     });
 

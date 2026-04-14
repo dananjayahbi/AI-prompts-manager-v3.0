@@ -17,7 +17,6 @@ interface PromptVersion {
   id: string;
   title: string;
   contentRegularPrompt: string;
-  contentJsonPrompt: string | null;
   versionNumber: number;
   changeType: string;
   createdAt: string;

@@ -4,7 +4,6 @@ import prisma from '@/lib/prisma';
 interface ImportPrompt {
   title: string;
   contentRegularPrompt: string | null;
-  contentJsonPrompt: string | null;
   isFavorite: boolean;
   highlightColor: string | null;
 }
@@ -70,7 +69,6 @@ export async function POST(request: NextRequest) {
             data: {
               title: promptData.title,
               contentRegularPrompt: promptData.contentRegularPrompt ?? "Enter your prompt content here...",
-              contentJsonPrompt: promptData.contentJsonPrompt ?? undefined,
               isFavorite: promptData.isFavorite || false,
               highlightColor: promptData.highlightColor ?? undefined,
               projectId: project.id,

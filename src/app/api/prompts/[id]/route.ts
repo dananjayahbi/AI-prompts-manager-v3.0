@@ -46,7 +46,6 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const {
       title,
       contentRegularPrompt,
-      contentJsonPrompt,
       projectId,
       isFavorite,
       highlightColor,
@@ -67,7 +66,6 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const updateData: {
       title?: string;
       contentRegularPrompt?: string;
-      contentJsonPrompt?: string | null;
       projectId?: string;
       isFavorite?: boolean;
       highlightColor?: string | null;
@@ -76,8 +74,6 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     if (title !== undefined) updateData.title = title;
     if (contentRegularPrompt !== undefined)
       updateData.contentRegularPrompt = contentRegularPrompt;
-    if (contentJsonPrompt !== undefined)
-      updateData.contentJsonPrompt = contentJsonPrompt;
     if (projectId !== undefined) updateData.projectId = projectId;
     if (isFavorite !== undefined) updateData.isFavorite = isFavorite;
     if (highlightColor !== undefined) updateData.highlightColor = highlightColor;
@@ -85,8 +81,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     // Check if content or title changed (for version tracking)
     const contentChanged = 
       (title !== undefined && title !== currentPrompt.title) ||
-      (contentRegularPrompt !== undefined && contentRegularPrompt !== currentPrompt.contentRegularPrompt) ||
-      (contentJsonPrompt !== undefined && contentJsonPrompt !== currentPrompt.contentJsonPrompt);
+      (contentRegularPrompt !== undefined && contentRegularPrompt !== currentPrompt.contentRegularPrompt);
 
     const prompt = await prisma.prompt.update({
       where: { id },
@@ -102,7 +97,6 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         promptId: id,
         title: prompt.title,
         contentRegularPrompt: prompt.contentRegularPrompt,
-        contentJsonPrompt: prompt.contentJsonPrompt,
         changeType: "update",
       });
     }
@@ -149,7 +143,6 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
       promptId: id,
       title: currentPrompt.title,
       contentRegularPrompt: currentPrompt.contentRegularPrompt,
-      contentJsonPrompt: currentPrompt.contentJsonPrompt,
       changeType: "delete",
     });
 

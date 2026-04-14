@@ -32,7 +32,6 @@ interface PromptFormProps {
   onSubmit: (data: {
     title: string;
     contentRegularPrompt: string;
-    contentJsonPrompt: string | null;
     projectId: string;
     highlightColor: string | null;
   }) => void;
@@ -72,7 +71,6 @@ export default function PromptForm({
     onSubmit({
       title: title.trim(),
       contentRegularPrompt: prompt?.contentRegularPrompt || "Enter your prompt content here...",
-      contentJsonPrompt: null,
       projectId,
       highlightColor,
     });

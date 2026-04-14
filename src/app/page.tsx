@@ -9,9 +9,8 @@ import PromptForm from "@/components/shared/PromptForm";
 import CommandPalette from "@/components/ui/CommandPalette";
 import PromptHistory from "@/components/ui/PromptHistory";
 import TrashModal from "@/components/ui/TrashModal";
-import JsonPromptModal from "@/components/ui/JsonPromptModal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
-import { Copy, Check, Terminal, History, Trash2, Sparkles, Loader2 } from "lucide-react";
+import { Copy, Check, Terminal, History, Trash2, Loader2 } from "lucide-react";
 
 type PromptWithProject = Prompt & { project?: Project };
 
@@ -48,7 +47,6 @@ export default function Home() {
   const [isPromptModalOpen, setIsPromptModalOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isTrashOpen, setIsTrashOpen] = useState(false);
-  const [isJsonModalOpen, setIsJsonModalOpen] = useState(false);
   const [editingPrompt, setEditingPrompt] = useState<PromptWithProject | null>(null);
 
   // Delete confirmation modal state
@@ -276,7 +274,6 @@ export default function Home() {
   const handlePromptSubmit = async (data: {
     title: string;
     contentRegularPrompt: string;
-    contentJsonPrompt: string | null;
     projectId: string;
     highlightColor: string | null;
   }) => {
@@ -450,17 +447,6 @@ export default function Home() {
             )}
           </div>
           <div className="flex items-center gap-2">
-            {/* JSON Prompt Button */}
-            {selectedPrompt && (
-              <button
-                onClick={() => setIsJsonModalOpen(true)}
-                className="btn btn-secondary text-sm flex items-center gap-2"
-                title="Convert to JSON Prompt using AI"
-              >
-                <Sparkles className="w-4 h-4 text-accent" />
-                JSON Prompt
-              </button>
-            )}
             {/* History Button */}
             {selectedPrompt && (
               <button
@@ -593,17 +579,6 @@ export default function Home() {
         onClose={() => setIsTrashOpen(false)}
         onRestore={() => {
           fetchPrompts(false);
-        }}
-      />
-
-      {/* JSON Prompt Modal */}
-      <JsonPromptModal
-        isOpen={isJsonModalOpen}
-        onClose={() => setIsJsonModalOpen(false)}
-        originalPrompt={editingContent}
-        onAccept={(jsonPrompt) => {
-          setEditingContent(jsonPrompt);
-          setHasUnsavedChanges(true);
         }}
       />
 

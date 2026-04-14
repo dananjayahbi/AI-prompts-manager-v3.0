@@ -99,7 +99,6 @@ export async function POST(request: Request) {
               where: { id: existingPrompt.id },
               data: {
                 contentRegularPrompt: prompt.contentRegularPrompt,
-                contentJsonPrompt: prompt.contentJsonPrompt,
                 isFavorite: prompt.isFavorite || false,
                 highlightColor: prompt.highlightColor,
               },
@@ -110,7 +109,6 @@ export async function POST(request: Request) {
               data: {
                 title: prompt.title,
                 contentRegularPrompt: prompt.contentRegularPrompt || "",
-                contentJsonPrompt: prompt.contentJsonPrompt,
                 isFavorite: prompt.isFavorite || false,
                 highlightColor: prompt.highlightColor,
                 projectId: projectId,
