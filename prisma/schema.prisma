@@ -30,6 +30,7 @@ model Prompt {
   isFavorite           Boolean         @default(false) @map("is_favorite")
   highlightColor       String?         @map("highlight_color")
   isDeleted            Boolean         @default(false) @map("is_deleted")
+  isLocked             Boolean         @default(false) @map("is_locked")
   deletedAt            DateTime?       @map("deleted_at")
   order                Int             @default(0)
   createdAt            DateTime        @default(now())

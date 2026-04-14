@@ -49,6 +49,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       projectId,
       isFavorite,
       highlightColor,
+      isLocked,
     } = body;
 
     // Get current prompt state before update (for version tracking)
@@ -63,12 +64,23 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       );
     }
 
+    // Guard: reject content/title updates if prompt is locked (unless also unlocking)
+    if (currentPrompt.isLocked && isLocked !== false) {
+      if (title !== undefined || contentRegularPrompt !== undefined) {
+        return NextResponse.json(
+          { error: "Prompt is locked" },
+          { status: 403 }
+        );
+      }
+    }
+
     const updateData: {
       title?: string;
       contentRegularPrompt?: string;
       projectId?: string;
       isFavorite?: boolean;
       highlightColor?: string | null;
+      isLocked?: boolean;
     } = {};
 
     if (title !== undefined) updateData.title = title;
@@ -77,6 +89,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     if (projectId !== undefined) updateData.projectId = projectId;
     if (isFavorite !== undefined) updateData.isFavorite = isFavorite;
     if (highlightColor !== undefined) updateData.highlightColor = highlightColor;
+    if (isLocked !== undefined) updateData.isLocked = isLocked;
 
     // Check if content or title changed (for version tracking)
     const contentChanged = 

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { Project } from "@/generated/prisma";
 import Modal from "../ui/Modal";
 import IconPicker from "../ui/IconPicker";
+import EmojiPicker from "../ui/EmojiPicker";
 
 interface ProjectFormProps {
   isOpen: boolean;
@@ -59,13 +60,18 @@ export default function ProjectForm({
           <label className="block text-sm font-medium text-text-primary mb-1">
             Project Name
           </label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="input"
-            placeholder="Enter project name"
-          />
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="input flex-1"
+              placeholder="Enter project name"
+            />
+            <EmojiPicker
+              onEmojiSelect={(emoji) => setName(name + emoji)}
+            />
+          </div>
         </div>
 
         <div>

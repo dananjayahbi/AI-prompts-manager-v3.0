@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Prompt, Project } from "@/generated/prisma";
 import Modal from "../ui/Modal";
+import EmojiPicker from "../ui/EmojiPicker";
 
 // Predefined color palette for prompt dots
 const COLOR_PALETTE = [
@@ -88,14 +89,19 @@ export default function PromptForm({
           <label className="block text-sm font-medium text-text-primary mb-1">
             Title
           </label>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="input"
-            placeholder="Enter prompt title"
-            autoFocus
-          />
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="input flex-1"
+              placeholder="Enter prompt title"
+              autoFocus
+            />
+            <EmojiPicker
+              onEmojiSelect={(emoji) => setTitle(title + emoji)}
+            />
+          </div>
         </div>
 
         {/* Color Picker */}

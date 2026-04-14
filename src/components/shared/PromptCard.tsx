@@ -2,6 +2,7 @@
 
 import { Prompt, Project } from "@/generated/prisma";
 import FavoriteButton from "../ui/FavoriteButton";
+import { Lock } from "lucide-react";
 
 interface PromptCardProps {
   prompt: Prompt & { project?: Project };
@@ -32,7 +33,8 @@ export default function PromptCard({
     >
       <div className="flex items-start justify-between mb-2">
         <div className="flex-1">
-          <h3 className="text-base font-semibold text-text-primary">
+          <h3 className="text-base font-semibold text-text-primary flex items-center gap-1.5">
+            {prompt.isLocked && <Lock className="w-3 h-3 text-amber-400 shrink-0" title="Locked" />}
             {prompt.title}
           </h3>
           {showProject && prompt.project && (

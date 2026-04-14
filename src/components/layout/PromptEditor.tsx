@@ -1,8 +1,17 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
-import Editor from "@monaco-editor/react";
-import { Code2, FileText } from "lucide-react";
+import { useEffect, useMemo, useRef, useCallback, forwardRef, useImperativeHandle } from "react";
+import { getEditorStats } from "@/lib/utils/editorStats";
+
+export interface UndoState {
+  undoCount: number;
+  redoCount: number;
+}
+
+export interface PromptEditorHandle {
+  undo: () => void;
+  redo: () => void;
+}
 
 interface PromptEditorProps {
   content: string;
@@ -10,63 +19,97 @@ interface PromptEditorProps {
   isLoading: boolean;
   hasProject: boolean;
   hasPrompt: boolean;
-  forceMonaco?: boolean;
-  onModeChange?: (isMonaco: boolean) => void;
+  onUndoStateChange?: (state: UndoState) => void;
+  isLocked?: boolean;
 }
 
-// Helper to detect if content is JSON
-function isJsonContent(content: string): boolean {
-  if (!content || typeof content !== "string") return false;
-  const trimmed = content.trim();
-  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return false;
-  try {
-    JSON.parse(trimmed);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export default function PromptEditor({
+const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(({
   content,
   onChange,
   isLoading,
   hasProject,
   hasPrompt,
-  forceMonaco = false,
-  onModeChange,
-}: PromptEditorProps) {
-  const isJson = useMemo(() => isJsonContent(content), [content]);
-  const [useMonaco, setUseMonaco] = useState(forceMonaco || isJson);
-  // Track if user has manually toggled the mode - prevents auto-switch override
-  const [manualOverride, setManualOverride] = useState(false);
+  onUndoStateChange,
+  isLocked = false,
+}, ref) => {
+  const stats = useMemo(() => getEditorStats(content), [content]);
 
-  // Update mode when content changes to JSON or when forceMonaco changes
+  // Custom undo/redo stack
+  const undoStackRef = useRef<string[]>([]);
+  const redoStackRef = useRef<string[]>([]);
+  const lastContentRef = useRef<string>(content);
+  const snapshotTimeoutRef = useRef<NodeJS.Timeout>();
+  const isUndoRedoRef = useRef(false);
+
+  const updateUndoState = useCallback(() => {
+    onUndoStateChange?.({
+      undoCount: undoStackRef.current.length,
+      redoCount: redoStackRef.current.length,
+    });
+  }, [onUndoStateChange]);
+
+  // Capture snapshot on content change (debounced)
   useEffect(() => {
-    if (forceMonaco) {
-      setUseMonaco(true);
-      setManualOverride(false);
+    if (isUndoRedoRef.current) {
+      isUndoRedoRef.current = false;
+      return;
     }
-  }, [forceMonaco]);
+    if (snapshotTimeoutRef.current) clearTimeout(snapshotTimeoutRef.current);
+    snapshotTimeoutRef.current = setTimeout(() => {
+      if (content !== lastContentRef.current) {
+        undoStackRef.current.push(lastContentRef.current);
+        if (undoStackRef.current.length > 100) undoStackRef.current.shift();
+        redoStackRef.current = [];
+        lastContentRef.current = content;
+        updateUndoState();
+      }
+    }, 500);
+    return () => {
+      if (snapshotTimeoutRef.current) clearTimeout(snapshotTimeoutRef.current);
+    };
+  }, [content, updateUndoState]);
 
-  // Auto-detect JSON when content changes - but respect manual override
+  // Reset stacks when switching prompts
   useEffect(() => {
-    if (isJson && !useMonaco && !manualOverride) {
-      setUseMonaco(true);
-    }
-  }, [isJson, useMonaco, manualOverride]);
-
-  // Reset manual override when content changes significantly (e.g., switching prompts)
-  useEffect(() => {
-    setManualOverride(false);
+    undoStackRef.current = [];
+    redoStackRef.current = [];
+    lastContentRef.current = content;
+    updateUndoState();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasPrompt]);
 
-  const toggleMode = () => {
-    const newMode = !useMonaco;
-    setUseMonaco(newMode);
-    setManualOverride(true); // User has manually toggled, respect their choice
-    onModeChange?.(newMode);
-  };
+  const handleUndo = useCallback(() => {
+    if (undoStackRef.current.length === 0) return;
+    // Flush any pending snapshot
+    if (snapshotTimeoutRef.current) clearTimeout(snapshotTimeoutRef.current);
+    if (content !== lastContentRef.current) {
+      undoStackRef.current.push(lastContentRef.current);
+      if (undoStackRef.current.length > 100) undoStackRef.current.shift();
+      lastContentRef.current = content;
+    }
+    const previous = undoStackRef.current.pop()!;
+    redoStackRef.current.push(lastContentRef.current);
+    lastContentRef.current = previous;
+    isUndoRedoRef.current = true;
+    onChange(previous);
+    updateUndoState();
+  }, [content, onChange, updateUndoState]);
+
+  const handleRedo = useCallback(() => {
+    if (redoStackRef.current.length === 0) return;
+    const next = redoStackRef.current.pop()!;
+    undoStackRef.current.push(lastContentRef.current);
+    if (undoStackRef.current.length > 100) undoStackRef.current.shift();
+    lastContentRef.current = next;
+    isUndoRedoRef.current = true;
+    onChange(next);
+    updateUndoState();
+  }, [onChange, updateUndoState]);
+
+  useImperativeHandle(ref, () => ({
+    undo: handleUndo,
+    redo: handleRedo,
+  }), [handleUndo, handleRedo]);
 
   if (isLoading) {
     return (
@@ -128,63 +171,39 @@ export default function PromptEditor({
     );
   }
 
-  const handleEditorChange = (value: string | undefined) => {
-    if (value !== undefined) {
-      onChange(value);
-    }
-  };
-
   return (
     <div className="flex-1 flex flex-col bg-primary-bg overflow-hidden relative">
-      {/* Mode Toggle Button */}
-      <button
-        onClick={toggleMode}
-        className="absolute top-3 right-3 z-10 flex items-center gap-2 px-3 py-1.5 bg-secondary-bg rounded-lg border border-border text-sm text-text-secondary hover:text-text-primary hover:border-accent transition-colors"
-        title={useMonaco ? "Switch to Plain Text Editor" : "Switch to Code Editor"}
-      >
-        {useMonaco ? (
-          <>
-            <FileText className="w-4 h-4" />
-            Plain Text
-          </>
-        ) : (
-          <>
-            <Code2 className="w-4 h-4" />
-            Code Editor
-          </>
-        )}
-      </button>
+      <textarea
+        value={content}
+        onChange={(e) => onChange(e.target.value)}
+        readOnly={isLocked}
+        onKeyDown={(e) => {
+          if (e.ctrlKey && e.key === "z" && !e.shiftKey) {
+            e.preventDefault();
+            handleUndo();
+          } else if (e.ctrlKey && e.key === "z" && e.shiftKey) {
+            e.preventDefault();
+            handleRedo();
+          }
+        }}
+        className={`flex-1 w-full p-6 bg-primary-bg text-text-primary resize-none outline-none text-sm leading-relaxed font-mono ${isLocked ? "cursor-not-allowed opacity-75" : ""}`}
+        placeholder="Enter your prompt content here..."
+        spellCheck={false}
+      />
 
-      {useMonaco ? (
-        <Editor
-          height="100%"
-          defaultLanguage={isJson ? "json" : "plaintext"}
-          language={isJson ? "json" : "plaintext"}
-          value={content}
-          onChange={handleEditorChange}
-          theme="vs-dark"
-          options={{
-            minimap: { enabled: false },
-            fontSize: 14,
-            lineNumbers: "on",
-            scrollBeyondLastLine: false,
-            automaticLayout: true,
-            formatOnPaste: true,
-            formatOnType: true,
-            tabSize: 2,
-            wordWrap: "on",
-            padding: { top: 16, bottom: 16 },
-          }}
-        />
-      ) : (
-        <textarea
-          value={content}
-          onChange={(e) => onChange(e.target.value)}
-          className="flex-1 w-full p-6 bg-primary-bg text-text-primary resize-none outline-none text-sm leading-relaxed font-mono"
-          placeholder="Enter your prompt content here..."
-          spellCheck={false}
-        />
-      )}
+      {/* Status Bar */}
+      <div className="flex items-center justify-between px-4 py-1.5 bg-secondary-bg border-t border-border text-xs text-text-muted font-mono">
+        <div className="flex items-center gap-4">
+          <span>Lines: {stats.lines}</span>
+          <span className="text-border">|</span>
+          <span>Words: {stats.words}</span>
+          <span className="text-border">|</span>
+          <span>Chars: {stats.characters}</span>
+        </div>
+      </div>
     </div>
   );
-}
+});
+
+PromptEditor.displayName = "PromptEditor";
+export default PromptEditor;
