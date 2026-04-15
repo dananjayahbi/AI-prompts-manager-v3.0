@@ -14,6 +14,9 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       where: { id },
       include: {
         project: true,
+        seriesItems: {
+          orderBy: { order: "asc" },
+        },
         versions: {
           orderBy: { versionNumber: 'desc' },
           take: 10, // Last 10 versions
@@ -101,6 +104,9 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       data: updateData,
       include: {
         project: true,
+        seriesItems: {
+          orderBy: { order: "asc" },
+        },
       },
     });
 

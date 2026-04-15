@@ -43,6 +43,9 @@ export async function GET(request: NextRequest) {
       orderBy: [{ isFavorite: "desc" }, { order: "asc" }, { createdAt: "desc" }],
       include: {
         project: true,
+        seriesItems: {
+          orderBy: { order: "asc" },
+        },
       },
     });
 
@@ -94,9 +97,23 @@ export async function POST(request: NextRequest) {
         contentRegularPrompt,
         projectId,
         highlightColor: highlightColor || null,
+        isSeries: body.isSeries || false,
+        ...(body.isSeries && body.seriesItems?.length > 0
+          ? {
+              seriesItems: {
+                create: (body.seriesItems as string[]).map((content: string, index: number) => ({
+                  content,
+                  order: index,
+                })),
+              },
+            }
+          : {}),
       },
       include: {
         project: true,
+        seriesItems: {
+          orderBy: { order: "asc" },
+        },
       },
     });
 

@@ -11,6 +11,7 @@ export interface UndoState {
 export interface PromptEditorHandle {
   undo: () => void;
   redo: () => void;
+  insertAtCursor: (text: string) => void;
 }
 
 interface PromptEditorProps {
@@ -33,6 +34,7 @@ const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(({
   isLocked = false,
 }, ref) => {
   const stats = useMemo(() => getEditorStats(content), [content]);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Custom undo/redo stack
   const undoStackRef = useRef<string[]>([]);
@@ -106,10 +108,28 @@ const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(({
     updateUndoState();
   }, [onChange, updateUndoState]);
 
+  const handleInsertAtCursor = useCallback((text: string) => {
+    const ta = textareaRef.current;
+    if (!ta) {
+      onChange(content + text);
+      return;
+    }
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    const newContent = content.slice(0, start) + text + content.slice(end);
+    onChange(newContent);
+    // Restore cursor position after the inserted text
+    requestAnimationFrame(() => {
+      ta.selectionStart = ta.selectionEnd = start + text.length;
+      ta.focus();
+    });
+  }, [content, onChange]);
+
   useImperativeHandle(ref, () => ({
     undo: handleUndo,
     redo: handleRedo,
-  }), [handleUndo, handleRedo]);
+    insertAtCursor: handleInsertAtCursor,
+  }), [handleUndo, handleRedo, handleInsertAtCursor]);
 
   if (isLoading) {
     return (
@@ -174,6 +194,7 @@ const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(({
   return (
     <div className="flex-1 flex flex-col bg-primary-bg overflow-hidden relative">
       <textarea
+        ref={textareaRef}
         value={content}
         onChange={(e) => onChange(e.target.value)}
         readOnly={isLocked}

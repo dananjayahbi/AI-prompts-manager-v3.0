@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { Prompt, Project } from "@/generated/prisma";
 import Modal from "../ui/Modal";
 import EmojiPicker from "../ui/EmojiPicker";
+import { ListOrdered } from "lucide-react";
 
 // Predefined color palette for prompt dots
 const COLOR_PALETTE = [
@@ -35,6 +36,7 @@ interface PromptFormProps {
     contentRegularPrompt: string;
     projectId: string;
     highlightColor: string | null;
+    isSeries?: boolean;
   }) => void;
   prompt?: Prompt | null;
   projects: Project[];
@@ -51,14 +53,17 @@ export default function PromptForm({
 }: PromptFormProps) {
   const [title, setTitle] = useState("");
   const [highlightColor, setHighlightColor] = useState<string | null>(null);
+  const [isSeries, setIsSeries] = useState(false);
 
   useEffect(() => {
     if (prompt) {
       setTitle(prompt.title);
       setHighlightColor(prompt.highlightColor);
+      setIsSeries(prompt.isSeries);
     } else {
       setTitle("");
       setHighlightColor(null);
+      setIsSeries(false);
     }
   }, [prompt, isOpen]);
 
@@ -74,6 +79,7 @@ export default function PromptForm({
       contentRegularPrompt: prompt?.contentRegularPrompt || "Enter your prompt content here...",
       projectId,
       highlightColor,
+      isSeries: isSeries || undefined,
     });
     onClose();
   };
@@ -103,6 +109,32 @@ export default function PromptForm({
             />
           </div>
         </div>
+
+        {/* Series Toggle - only show for new prompts */}
+        {!prompt && (
+          <div>
+            <button
+              type="button"
+              onClick={() => setIsSeries(!isSeries)}
+              className={`flex items-center gap-2 px-3 py-2 rounded-lg border-2 transition-all text-sm w-full ${
+                isSeries
+                  ? "border-accent bg-accent/10 text-accent"
+                  : "border-border text-text-muted hover:border-accent/50"
+              }`}
+            >
+              <ListOrdered className="w-4 h-4" />
+              <span className="font-medium">Prompt Series</span>
+              <span className="text-xs ml-auto">
+                {isSeries ? "ON" : "OFF"}
+              </span>
+            </button>
+            {isSeries && (
+              <p className="text-xs text-text-muted mt-1">
+                Creates an empty series. Add items after creation.
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Color Picker */}
         <div>

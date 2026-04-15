@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { Project, Prompt } from "@/generated/prisma";
+import { Project, Prompt, PromptSeriesItem } from "@/generated/prisma";
 import Sidebar from "@/components/layout/Sidebar";
 import PromptsPanel from "@/components/layout/PromptsPanel";
 import PromptEditor, { type PromptEditorHandle, type UndoState } from "@/components/layout/PromptEditor";
@@ -12,11 +12,12 @@ import TrashModal from "@/components/ui/TrashModal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import FloatingActionButton from "@/components/ui/FloatingActionButton";
 import RadialMenu, { type RadialMenuItem } from "@/components/ui/RadialMenu";
+import PromptSeriesView from "@/components/ui/PromptSeriesView";
 import { Copy, Check, Terminal, History, Trash2, Loader2, X, Undo2, Redo2, Lock, Unlock, Save, Settings, Plus, PanelLeftClose, PanelLeftOpen, EyeOff, Eye } from "lucide-react";
 import EditorTabBar, { type EditorTab } from "@/components/ui/EditorTabBar";
 import EmojiPicker from "@/components/ui/EmojiPicker";
 
-type PromptWithProject = Prompt & { project?: Project };
+type PromptWithProject = Prompt & { project?: Project; seriesItems?: PromptSeriesItem[] };
 
 // Auto-save interval in milliseconds (2 minutes)
 const AUTO_SAVE_INTERVAL = 2 * 60 * 1000;
@@ -92,6 +93,7 @@ export default function Home() {
   const [fabPosition, setFabPosition] = useState({ x: 0, y: 0 });
   const [isTabBarHidden, setIsTabBarHidden] = useState(false);
   const [isPromptsPanelCollapsed, setIsPromptsPanelCollapsed] = useState(false);
+  const [isSidebarHidden, setIsSidebarHidden] = useState(false);
 
   // Restore UI preferences from localStorage on mount
   const hasMountedRef = useRef(false);
@@ -105,6 +107,8 @@ export default function Home() {
     if (savedTabBarHidden === "true") setIsTabBarHidden(true);
     const savedPromptsCollapsed = localStorage.getItem("pm-prompts-collapsed");
     if (savedPromptsCollapsed === "true") setIsPromptsPanelCollapsed(true);
+    const savedSidebarHidden = localStorage.getItem("pm-sidebar-hidden");
+    if (savedSidebarHidden === "true") setIsSidebarHidden(true);
   }, []);
 
   // Persist UI state to localStorage (only after tabs have been restored to avoid overwriting)
@@ -139,6 +143,10 @@ export default function Home() {
   useEffect(() => {
     localStorage.setItem("pm-prompts-collapsed", String(isPromptsPanelCollapsed));
   }, [isPromptsPanelCollapsed]);
+
+  useEffect(() => {
+    localStorage.setItem("pm-sidebar-hidden", String(isSidebarHidden));
+  }, [isSidebarHidden]);
 
   // Get selected prompt
   const selectedPrompt = prompts.find((p) => p.id === selectedPromptId) || allPrompts.find((p) => p.id === selectedPromptId);
@@ -458,6 +466,7 @@ export default function Home() {
     contentRegularPrompt: string;
     projectId: string;
     highlightColor: string | null;
+    isSeries?: boolean;
   }) => {
     try {
       if (editingPrompt) {
@@ -586,11 +595,19 @@ export default function Home() {
       onClick: () => { setIsPromptsPanelCollapsed((v) => !v); setIsQuickPanelOpen(false); },
       color: "#a855f7",
     },
-  ], [isTabBarHidden, isPromptsPanelCollapsed]);
+    {
+      id: "toggle-sidebar",
+      icon: isSidebarHidden ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />,
+      label: isSidebarHidden ? "Show Projects" : "Hide Projects",
+      onClick: () => { setIsSidebarHidden((v) => !v); setIsQuickPanelOpen(false); },
+      color: "#f59e0b",
+    },
+  ], [isTabBarHidden, isPromptsPanelCollapsed, isSidebarHidden]);
 
   return (
     <div className="flex h-screen bg-primary-bg overflow-hidden">
       {/* Projects Sidebar */}
+      {!isSidebarHidden && (
       <Sidebar
         projects={projects}
         selectedProjectId={selectedProjectId}
@@ -606,6 +623,7 @@ export default function Home() {
         onProjectsReordered={setProjects}
         isLoading={isLoading}
       />
+      )}
 
       {/* Prompts Panel (sub-sidebar) */}
       {selectedProjectId && !isPromptsPanelCollapsed && (
@@ -649,7 +667,8 @@ export default function Home() {
           </div>
         )}
 
-        {/* Header with Save Button */}
+        {/* Header with Save Button - hidden for series prompts (controls are in PromptSeriesView toolbar) */}
+        {!selectedPrompt?.isSeries && (
         <header className="flex items-center justify-between px-6 py-3 bg-secondary-bg border-b border-border">
           <div className="flex items-center gap-2">
             {selectedPrompt ? (
@@ -675,8 +694,8 @@ export default function Home() {
             )}
           </div>
           <div className="flex items-center gap-2">
-            {/* Undo/Redo Buttons */}
-            {selectedPrompt && (
+            {/* Undo/Redo Buttons - only for regular prompts (series has its own) */}
+            {selectedPrompt && !selectedPrompt.isSeries && (
               <>
                 <button
                   onClick={() => editorRef.current?.undo()}
@@ -706,8 +725,8 @@ export default function Home() {
                 </button>
               </>
             )}
-            {/* History Button */}
-            {selectedPrompt && (
+            {/* History Button - only for regular prompts */}
+            {selectedPrompt && !selectedPrompt.isSeries && (
               <button
                 onClick={() => setIsHistoryOpen(true)}
                 className="btn btn-secondary text-sm flex items-center gap-2"
@@ -717,8 +736,8 @@ export default function Home() {
                 History
               </button>
             )}
-            {/* Copy to Clipboard Button */}
-            {selectedPrompt && (
+            {/* Copy to Clipboard Button - only for regular prompts (series has its own copy) */}
+            {selectedPrompt && !selectedPrompt.isSeries && (
               <button
                 onClick={handleCopyToClipboard}
                 className="btn btn-secondary text-sm flex items-center gap-2"
@@ -768,7 +787,8 @@ export default function Home() {
                 Delete
               </button>
             )}
-            {/* Save Button with Status Indicator */}
+            {/* Save Button with Status Indicator - only for regular prompts */}
+            {!selectedPrompt?.isSeries && (
             <button
               onClick={handleSaveAll}
               disabled={!hasUnsavedChanges || isSaving}
@@ -793,8 +813,10 @@ export default function Home() {
                 </>
               )}
             </button>
+            )}
           </div>
         </header>
+        )}
 
         {/* Tab Bar */}
         {!isTabBarHidden && (
@@ -806,25 +828,38 @@ export default function Home() {
           />
         )}
 
-        {/* Lock Banner */}
-        {selectedPrompt?.isLocked && (
+        {/* Lock Banner - not shown for series (lock indicator is in series toolbar) */}
+        {selectedPrompt?.isLocked && !selectedPrompt?.isSeries && (
           <div className="flex items-center gap-2 px-4 py-2 bg-amber-500/10 border-b border-amber-500/30 text-amber-400 text-sm">
             <Lock className="w-4 h-4" />
             <span>This prompt is locked. Click &quot;Locked&quot; to unlock and edit.</span>
           </div>
         )}
 
-        {/* Prompt Editor Area */}
-        <PromptEditor
-          ref={editorRef}
-          content={editingContent}
-          onChange={handleContentChange}
-          isLoading={isLoading}
-          hasProject={!!selectedProjectId}
-          hasPrompt={!!selectedPrompt}
-          onUndoStateChange={setUndoState}
-          isLocked={selectedPrompt?.isLocked ?? false}
-        />
+        {/* Series View or Regular Editor */}
+        {selectedPrompt?.isSeries ? (
+          <PromptSeriesView
+            items={selectedPrompt.seriesItems ?? []}
+            promptId={selectedPrompt.id}
+            isLocked={selectedPrompt.isLocked}
+            onItemsChange={() => fetchPrompts(false)}
+            title={editingTitle}
+            onTitleChange={handleTitleChange}
+            onToggleLock={handleToggleLock}
+            onDelete={() => handleDeletePrompt(selectedPrompt.id)}
+          />
+        ) : (
+          <PromptEditor
+            ref={editorRef}
+            content={editingContent}
+            onChange={handleContentChange}
+            isLoading={isLoading}
+            hasProject={!!selectedProjectId}
+            hasPrompt={!!selectedPrompt}
+            onUndoStateChange={setUndoState}
+            isLocked={selectedPrompt?.isLocked ?? false}
+          />
+        )}
       </main>
 
       {/* Modals */}
