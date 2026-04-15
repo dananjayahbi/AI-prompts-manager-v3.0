@@ -74,7 +74,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
     const { id: promptId } = await params;
     const body = await request.json();
-    const { itemId, usedAt, content } = body;
+    const { itemId, usedAt, content, title } = body;
 
     if (!itemId) {
       return NextResponse.json(
@@ -83,12 +83,15 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const updateData: { usedAt?: Date | null; content?: string } = {};
+    const updateData: { usedAt?: Date | null; content?: string; title?: string | null } = {};
     if (usedAt !== undefined) {
       updateData.usedAt = usedAt ? new Date(usedAt) : null;
     }
     if (content !== undefined) {
       updateData.content = content;
+    }
+    if (title !== undefined) {
+      updateData.title = title || null;
     }
 
     await prisma.promptSeriesItem.update({

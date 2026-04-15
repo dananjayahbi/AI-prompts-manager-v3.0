@@ -236,7 +236,6 @@ export default function SeriesStatsModal({
               const isCurrent = idx === currentIndex;
               const isHovered = hoveredIndex === idx;
               const wordCount = item.content.trim() ? item.content.trim().split(/\s+/).length : 0;
-              const preview = item.content.slice(0, 60).replace(/\n/g, " ");
 
               return (
                 <div
@@ -286,7 +285,7 @@ export default function SeriesStatsModal({
                   >
                     <div className="flex items-center gap-2 mb-0.5">
                       <span className={`text-xs font-mono ${isCurrent ? "text-accent" : "text-text-muted"}`}>
-                        #{idx + 1}
+                        {item.title || `#${idx + 1}`}
                       </span>
                       {isUsed && (
                         <span className="flex items-center gap-1 text-[10px] text-green-400 bg-green-500/10 px-1.5 py-0.5 rounded-full">
@@ -296,9 +295,6 @@ export default function SeriesStatsModal({
                       )}
                       <span className="text-[10px] text-text-muted ml-auto">{wordCount} words</span>
                     </div>
-                    <p className="text-xs text-text-muted truncate group-hover:text-text-primary transition-colors">
-                      {preview || <span className="italic opacity-50">Empty</span>}
-                    </p>
                     {isUsed && item.usedAt && (
                       <p className="text-[10px] text-text-muted/60 mt-0.5">
                         {new Date(item.usedAt).toLocaleString()}

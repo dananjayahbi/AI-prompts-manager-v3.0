@@ -5,6 +5,7 @@ import { PromptSeriesItem } from "@/generated/prisma";
 import PromptEditor, { type PromptEditorHandle } from "@/components/layout/PromptEditor";
 import EmojiPicker from "@/components/ui/EmojiPicker";
 import SeriesStatsModal from "@/components/ui/SeriesStatsModal";
+import SeriesNavigatorModal from "@/components/ui/SeriesNavigatorModal";
 import {
   Copy,
   Check,
@@ -18,6 +19,7 @@ import {
   Unlock,
   Save,
   Loader2,
+  List,
 } from "lucide-react";
 
 interface PromptSeriesViewProps {
@@ -54,6 +56,8 @@ export default function PromptSeriesView({
 
   const [isMarkingUsed, setIsMarkingUsed] = useState(false);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
+  const [isNavigatorOpen, setIsNavigatorOpen] = useState(false);
+  const [editingItemTitle, setEditingItemTitle] = useState("");
 
   const totalCount = items.length;
   const usedCount = items.filter((i) => i.usedAt !== null).length;
@@ -63,9 +67,11 @@ export default function PromptSeriesView({
   useEffect(() => {
     if (currentItem) {
       setEditingContent(currentItem.content);
+      setEditingItemTitle(currentItem.title ?? "");
       setHasUnsavedChanges(false);
     } else {
       setEditingContent("");
+      setEditingItemTitle("");
       setHasUnsavedChanges(false);
     }
   }, [currentItem?.id, currentItem?.content]);
@@ -83,16 +89,22 @@ export default function PromptSeriesView({
   // Save content to server
   const saveContent = useCallback(
     async (content: string) => {
-      if (!currentItem || content === currentItem.content) {
+      if (!currentItem) return;
+      const contentChanged = content !== currentItem.content;
+      const titleChanged = editingItemTitle !== (currentItem.title ?? "");
+      if (!contentChanged && !titleChanged) {
         setHasUnsavedChanges(false);
         return;
       }
       setIsSaving(true);
       try {
+        const payload: Record<string, string> = { itemId: currentItem.id };
+        if (contentChanged) payload.content = content;
+        if (titleChanged) payload.title = editingItemTitle;
         await fetch(`/api/prompts/${promptId}/series`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ itemId: currentItem.id, content }),
+          body: JSON.stringify(payload),
         });
         setHasUnsavedChanges(false);
         onItemsChange();
@@ -100,7 +112,7 @@ export default function PromptSeriesView({
         setIsSaving(false);
       }
     },
-    [currentItem, promptId, onItemsChange]
+    [currentItem, promptId, onItemsChange, editingItemTitle]
   );
 
   // Manual save handler
@@ -277,9 +289,28 @@ export default function PromptSeriesView({
             onChange={(e) => onTitleChange(e.target.value)}
             onFocus={() => { lastFocusRef.current = "title"; }}
             readOnly={isLocked}
-            className={`text-sm font-semibold bg-transparent border-none outline-none text-text-primary flex-1 min-w-0 ${isLocked ? "cursor-not-allowed opacity-75" : ""}`}
+            className={`text-sm font-semibold bg-transparent border-none outline-none text-text-primary min-w-0 shrink ${isLocked ? "cursor-not-allowed opacity-75" : ""}`}
             placeholder="Prompt title"
+            style={{ width: `${Math.max(4, title.length + 1)}ch` }}
           />
+          {/* Arrow + item title */}
+          {currentItem && (
+            <>
+              <span className="text-text-muted/50 text-xs shrink-0">→</span>
+              <input
+                type="text"
+                value={editingItemTitle}
+                onChange={(e) => {
+                  setEditingItemTitle(e.target.value);
+                  setHasUnsavedChanges(true);
+                }}
+                onFocus={() => { lastFocusRef.current = "title"; }}
+                readOnly={isLocked}
+                className={`text-xs bg-transparent border-none outline-none text-text-muted min-w-0 flex-1 ${isLocked ? "cursor-not-allowed opacity-75" : ""}`}
+                placeholder={`#${currentIndex + 1}`}
+              />
+            </>
+          )}
           {!isLocked && (
             <EmojiPicker
               onEmojiSelect={(emoji) => {
@@ -303,6 +334,15 @@ export default function PromptSeriesView({
               }}
             />
           )}
+          {/* Navigator button */}
+          <button
+            onClick={() => setIsNavigatorOpen(true)}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-accent/15 border border-accent/30 text-accent hover:bg-accent/25 transition-all"
+            title="Browse all items"
+          >
+            <List className="w-4 h-4" />
+            <span className="text-xs font-medium">Browse</span>
+          </button>
         </div>
 
         {/* Unsaved indicator + Save button */}
@@ -538,6 +578,18 @@ export default function PromptSeriesView({
         onClose={() => setIsStatsOpen(false)}
         items={items}
         title={title}
+        currentIndex={currentIndex}
+        onNavigate={(idx) => {
+          saveBeforeNav();
+          setCurrentIndex(idx);
+        }}
+      />
+
+      {/* Series Navigator Modal */}
+      <SeriesNavigatorModal
+        isOpen={isNavigatorOpen}
+        onClose={() => setIsNavigatorOpen(false)}
+        items={items}
         currentIndex={currentIndex}
         onNavigate={(idx) => {
           saveBeforeNav();
