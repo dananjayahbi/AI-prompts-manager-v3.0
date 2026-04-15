@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { PromptSeriesItem } from "@/generated/prisma";
 import PromptEditor, { type PromptEditorHandle } from "@/components/layout/PromptEditor";
 import EmojiPicker from "@/components/ui/EmojiPicker";
+import SeriesStatsModal from "@/components/ui/SeriesStatsModal";
 import {
   Copy,
   Check,
@@ -52,6 +53,7 @@ export default function PromptSeriesView({
   const lastFocusRef = useRef<"title" | "editor">("editor");
 
   const [isMarkingUsed, setIsMarkingUsed] = useState(false);
+  const [isStatsOpen, setIsStatsOpen] = useState(false);
 
   const totalCount = items.length;
   const usedCount = items.filter((i) => i.usedAt !== null).length;
@@ -128,10 +130,11 @@ export default function PromptSeriesView({
     };
   }, [hasUnsavedChanges, currentItem, editingContent, saveContent]);
 
-  // Save before navigating away
-  const saveBeforeNav = useCallback(async () => {
+  // Save before navigating away (background, non-blocking)
+  const saveBeforeNav = useCallback(() => {
     if (hasUnsavedChanges && currentItem) {
-      await saveContent(editingContent);
+      // Fire in background — don't block navigation
+      saveContent(editingContent);
     }
   }, [hasUnsavedChanges, currentItem, editingContent, saveContent]);
 
@@ -175,16 +178,16 @@ export default function PromptSeriesView({
     return () => window.removeEventListener("keydown", handler);
   }, [hasUnsavedChanges, currentItem, editingContent, saveContent, handleMarkUsed]);
 
-  const handleNext = async () => {
+  const handleNext = () => {
     if (currentIndex < totalCount - 1) {
-      await saveBeforeNav();
+      saveBeforeNav();
       setCurrentIndex(currentIndex + 1);
     }
   };
 
-  const handlePrev = async () => {
+  const handlePrev = () => {
     if (currentIndex > 0) {
-      await saveBeforeNav();
+      saveBeforeNav();
       setCurrentIndex(currentIndex - 1);
     }
   };
@@ -307,7 +310,7 @@ export default function PromptSeriesView({
           <button
             onClick={handleManualSave}
             disabled={isSaving}
-            className="p-1.5 rounded hover:bg-border transition-colors text-amber-400 hover:text-amber-300"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-400 hover:bg-amber-500/25 hover:text-amber-300 transition-all"
             title="Save (Ctrl+S)"
           >
             {isSaving ? (
@@ -315,6 +318,7 @@ export default function PromptSeriesView({
             ) : (
               <Save className="w-4 h-4" />
             )}
+            <span className="text-xs font-medium">Save</span>
           </button>
         ) : (
           <span className="w-2 h-2 rounded-full bg-green-500 shrink-0" title="All saved" />
@@ -328,14 +332,19 @@ export default function PromptSeriesView({
         {currentItem && (
           <button
             onClick={handleCopy}
-            className="p-1.5 rounded hover:bg-border transition-colors text-text-muted hover:text-text-primary"
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-all ${
+              copied
+                ? "bg-green-500/15 border-green-500/30 text-green-400"
+                : "bg-border/40 border-border text-text-muted hover:bg-border hover:text-text-primary"
+            }`}
             title="Copy content"
           >
             {copied ? (
-              <Check className="w-4 h-4 text-green-400" />
+              <Check className="w-4 h-4" />
             ) : (
               <Copy className="w-4 h-4" />
             )}
+            <span className="text-xs font-medium">{copied ? "Copied" : "Copy"}</span>
           </button>
         )}
 
@@ -450,6 +459,8 @@ export default function PromptSeriesView({
           hasProject={true}
           hasPrompt={true}
           isLocked={isLocked}
+          isSeries={true}
+          onSeriesStats={() => setIsStatsOpen(true)}
         />
         </div>
       )}
@@ -478,8 +489,8 @@ export default function PromptSeriesView({
                   }}
                 >
                   <button
-                    onClick={async () => {
-                      await saveBeforeNav();
+                    onClick={() => {
+                      saveBeforeNav();
                       setCurrentIndex(idx);
                     }}
                     className={`shrink-0 rounded-full ${
@@ -520,6 +531,19 @@ export default function PromptSeriesView({
           </div>
         </div>
       )}
+
+      {/* Series Stats Modal */}
+      <SeriesStatsModal
+        isOpen={isStatsOpen}
+        onClose={() => setIsStatsOpen(false)}
+        items={items}
+        title={title}
+        currentIndex={currentIndex}
+        onNavigate={(idx) => {
+          saveBeforeNav();
+          setCurrentIndex(idx);
+        }}
+      />
     </div>
   );
 }

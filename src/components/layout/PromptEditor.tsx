@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useCallback, forwardRef, useImperativeHandle } from "react";
 import { getEditorStats } from "@/lib/utils/editorStats";
+import { BarChart3 } from "lucide-react";
 
 export interface UndoState {
   undoCount: number;
@@ -22,6 +23,8 @@ interface PromptEditorProps {
   hasPrompt: boolean;
   onUndoStateChange?: (state: UndoState) => void;
   isLocked?: boolean;
+  isSeries?: boolean;
+  onSeriesStats?: () => void;
 }
 
 const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(({
@@ -32,6 +35,8 @@ const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(({
   hasPrompt,
   onUndoStateChange,
   isLocked = false,
+  isSeries = false,
+  onSeriesStats,
 }, ref) => {
   const stats = useMemo(() => getEditorStats(content), [content]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -221,6 +226,16 @@ const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(({
           <span className="text-border">|</span>
           <span>Chars: {stats.characters}</span>
         </div>
+        {isSeries && onSeriesStats && (
+          <button
+            onClick={onSeriesStats}
+            className="flex items-center gap-1.5 px-2 py-0.5 rounded hover:bg-border transition-colors text-text-muted hover:text-accent"
+            title="Series Stats"
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            <span>Stats</span>
+          </button>
+        )}
       </div>
     </div>
   );
