@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { Prisma } from "@/generated/prisma/client";
 import { createPromptVersion } from "@/lib/utils/versionManager";
 
 interface RouteParams {
@@ -79,16 +80,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       }
     }
 
-    const updateData: {
-      title?: string;
-      contentRegularPrompt?: string;
-      projectId?: string;
-      isFavorite?: boolean;
-      highlightColor?: string | null;
-      isLocked?: boolean;
-      seriesVariables?: unknown;
-      allowedInFlow?: boolean;
-    } = {};
+    const updateData: Prisma.PromptUncheckedUpdateInput = {};
 
     if (title !== undefined) updateData.title = title;
     if (contentRegularPrompt !== undefined)

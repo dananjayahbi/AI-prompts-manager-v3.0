@@ -55,7 +55,7 @@ export default function PromptSeriesView({
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const editorRef = useRef<PromptEditorHandle>(null);
-  const autoSaveIntervalRef = useRef<NodeJS.Timeout>();
+  const autoSaveIntervalRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const lastFocusRef = useRef<"title" | "editor">("editor");
 

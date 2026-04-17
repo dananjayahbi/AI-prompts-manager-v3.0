@@ -34,9 +34,9 @@ export default function PromptCard({
       <div className="flex items-start justify-between mb-2">
         <div className="flex-1">
           <h3 className="text-base font-semibold text-text-primary flex items-center gap-1.5">
-            {prompt.isLocked && <Lock className="w-3 h-3 text-amber-400 shrink-0" title="Locked" />}
-            {prompt.isSeries && <ListOrdered className="w-3 h-3 text-accent shrink-0" title="Series Prompt" />}
-            {prompt.allowedInFlow && <Zap className="w-3 h-3 text-amber-400/80 shrink-0" title="Available in Flow Tool" />}
+            {prompt.isLocked && <Lock className="w-3 h-3 text-amber-400 shrink-0" aria-label="Locked" />}
+            {prompt.isSeries && <ListOrdered className="w-3 h-3 text-accent shrink-0" aria-label="Series Prompt" />}
+            {prompt.allowedInFlow && <Zap className="w-3 h-3 text-amber-400/80 shrink-0" aria-label="Available in Flow Tool" />}
             {prompt.title}
           </h3>
           {showProject && prompt.project && (
