@@ -160,6 +160,15 @@ body {
   font-weight: bold;
   background-color: rgba(245, 158, 11, 0.1);
   border-radius: 2px;
+  padding: 0 2px;
+}
+
+.variable-highlight-resolved {
+  color: #a78bfa !important;
+  font-weight: bold;
+  background-color: rgba(167, 139, 250, 0.15);
+  border-radius: 2px;
+  padding: 0 2px;
 }
 
 /* Radial Menu - Scale-in animation */

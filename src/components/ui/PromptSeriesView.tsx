@@ -6,6 +6,7 @@ import PromptEditor, { type PromptEditorHandle } from "@/components/layout/Promp
 import EmojiPicker from "@/components/ui/EmojiPicker";
 import SeriesStatsModal from "@/components/ui/SeriesStatsModal";
 import SeriesNavigatorModal from "@/components/ui/SeriesNavigatorModal";
+import VariablesModal, { type SeriesVariable, resolveAllVariables } from "@/components/ui/VariablesModal";
 import {
   Copy,
   Check,
@@ -31,6 +32,8 @@ interface PromptSeriesViewProps {
   onTitleChange: (title: string) => void;
   onToggleLock: () => void;
   onDelete: () => void;
+  variables: SeriesVariable[];
+  onVariablesChange: (variables: SeriesVariable[]) => void;
 }
 
 export default function PromptSeriesView({
@@ -42,6 +45,8 @@ export default function PromptSeriesView({
   onTitleChange,
   onToggleLock,
   onDelete,
+  variables,
+  onVariablesChange,
 }: PromptSeriesViewProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -57,6 +62,7 @@ export default function PromptSeriesView({
   const [isMarkingUsed, setIsMarkingUsed] = useState(false);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [isNavigatorOpen, setIsNavigatorOpen] = useState(false);
+  const [isVariablesOpen, setIsVariablesOpen] = useState(false);
   const [editingItemTitle, setEditingItemTitle] = useState("");
 
   const totalCount = items.length;
@@ -152,7 +158,8 @@ export default function PromptSeriesView({
 
   const handleCopy = async () => {
     if (!currentItem) return;
-    await navigator.clipboard.writeText(editingContent);
+    const resolved = resolveAllVariables(editingContent, variables, currentIndex, totalCount);
+    await navigator.clipboard.writeText(resolved);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
@@ -501,6 +508,10 @@ export default function PromptSeriesView({
           isLocked={isLocked}
           isSeries={true}
           onSeriesStats={() => setIsStatsOpen(true)}
+          onVariables={() => setIsVariablesOpen(true)}
+          variables={variables}
+          currentIndex={currentIndex}
+          totalItems={totalCount}
         />
         </div>
       )}
@@ -595,6 +606,19 @@ export default function PromptSeriesView({
           saveBeforeNav();
           setCurrentIndex(idx);
         }}
+      />
+
+      {/* Variables Modal */}
+      <VariablesModal
+        isOpen={isVariablesOpen}
+        onClose={() => setIsVariablesOpen(false)}
+        variables={variables}
+        onVariablesChange={onVariablesChange}
+        onInsertVariable={(name) => {
+          editorRef.current?.insertAtCursor(`{{${name}}}`);
+        }}
+        currentIndex={currentIndex}
+        totalItems={totalCount}
       />
     </div>
   );

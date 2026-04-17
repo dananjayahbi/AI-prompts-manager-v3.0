@@ -13,6 +13,7 @@ import ConfirmModal from "@/components/ui/ConfirmModal";
 import FloatingActionButton from "@/components/ui/FloatingActionButton";
 import RadialMenu, { type RadialMenuItem } from "@/components/ui/RadialMenu";
 import PromptSeriesView from "@/components/ui/PromptSeriesView";
+import { type SeriesVariable } from "@/components/ui/VariablesModal";
 import { Copy, Check, Terminal, History, Trash2, Loader2, X, Undo2, Redo2, Lock, Unlock, Save, Settings, Plus, PanelLeftClose, PanelLeftOpen, EyeOff, Eye } from "lucide-react";
 import EditorTabBar, { type EditorTab } from "@/components/ui/EditorTabBar";
 import EmojiPicker from "@/components/ui/EmojiPicker";
@@ -579,6 +580,22 @@ export default function Home() {
     }
   };
 
+  const handleVariablesChange = async (vars: SeriesVariable[]) => {
+    if (!selectedPrompt) return;
+    try {
+      const response = await fetch(`/api/prompts/${selectedPrompt.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seriesVariables: vars }),
+      });
+      if (response.ok) {
+        await fetchPrompts(false);
+      }
+    } catch (error) {
+      console.error("Failed to save variables:", error);
+    }
+  };
+
   // Quick Control Panel actions
   const quickActions: RadialMenuItem[] = useMemo(() => [
     {
@@ -847,6 +864,8 @@ export default function Home() {
             onTitleChange={handleTitleChange}
             onToggleLock={handleToggleLock}
             onDelete={() => handleDeletePrompt(selectedPrompt.id)}
+            variables={((selectedPrompt as any).seriesVariables as SeriesVariable[] | null) ?? []}
+            onVariablesChange={handleVariablesChange}
           />
         ) : (
           <PromptEditor

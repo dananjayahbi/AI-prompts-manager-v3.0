@@ -53,6 +53,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       isFavorite,
       highlightColor,
       isLocked,
+      seriesVariables,
     } = body;
 
     // Get current prompt state before update (for version tracking)
@@ -84,6 +85,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       isFavorite?: boolean;
       highlightColor?: string | null;
       isLocked?: boolean;
+      seriesVariables?: unknown;
     } = {};
 
     if (title !== undefined) updateData.title = title;
@@ -93,6 +95,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     if (isFavorite !== undefined) updateData.isFavorite = isFavorite;
     if (highlightColor !== undefined) updateData.highlightColor = highlightColor;
     if (isLocked !== undefined) updateData.isLocked = isLocked;
+    if (seriesVariables !== undefined) updateData.seriesVariables = seriesVariables;
 
     // Check if content or title changed (for version tracking)
     const contentChanged = 

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useCallback, forwardRef, useImperativeHandle } from "react";
+import { useEffect, useMemo, useRef, useCallback, useState, forwardRef, useImperativeHandle } from "react";
 import { getEditorStats } from "@/lib/utils/editorStats";
-import { BarChart3 } from "lucide-react";
+import { BarChart3, Variable, Eye, EyeOff } from "lucide-react";
+import { type SeriesVariable, resolveVariable } from "@/components/ui/VariablesModal";
 
 export interface UndoState {
   undoCount: number;
@@ -25,6 +26,10 @@ interface PromptEditorProps {
   isLocked?: boolean;
   isSeries?: boolean;
   onSeriesStats?: () => void;
+  onVariables?: () => void;
+  variables?: SeriesVariable[];
+  currentIndex?: number;
+  totalItems?: number;
 }
 
 const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(({
@@ -37,6 +42,10 @@ const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(({
   isLocked = false,
   isSeries = false,
   onSeriesStats,
+  onVariables,
+  variables = [],
+  currentIndex = 0,
+  totalItems = 0,
 }, ref) => {
   const stats = useMemo(() => getEditorStats(content), [content]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -47,6 +56,54 @@ const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(({
   const lastContentRef = useRef<string>(content);
   const snapshotTimeoutRef = useRef<NodeJS.Timeout>();
   const isUndoRedoRef = useRef(false);
+  const highlightRef = useRef<HTMLDivElement>(null);
+  const [showVarValues, setShowVarValues] = useState(false);
+
+  // Check if content has any variable patterns
+  const hasVariablePatterns = useMemo(() => {
+    return isSeries && variables.length > 0 && /\{\{[^}]+\}\}/.test(content);
+  }, [isSeries, variables, content]);
+
+  // Build highlighted HTML content
+  const highlightedContent = useMemo(() => {
+    if (!hasVariablePatterns) return null;
+    // Escape HTML first
+    let html = content
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+    // Replace {{varName}} with highlighted spans
+    for (const v of variables) {
+      const escapedName = v.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const pattern = new RegExp(`\\{\\{${escapedName}\\}\\}`, "g");
+      if (showVarValues) {
+        const resolved = resolveVariable(v, currentIndex, totalItems);
+        const escapedResolved = resolved
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+        html = html.replace(
+          pattern,
+          `<span class="variable-highlight-resolved">${escapedResolved}</span>`
+        );
+      } else {
+        html = html.replace(
+          pattern,
+          `<span class="variable-highlight">{{${v.name}}}</span>`
+        );
+      }
+    }
+    // Add trailing newline so overlay height matches textarea
+    return html + "\n";
+  }, [content, variables, hasVariablePatterns, showVarValues, currentIndex, totalItems]);
+
+  // Sync scroll between textarea and highlight overlay
+  const handleScroll = useCallback(() => {
+    if (textareaRef.current && highlightRef.current) {
+      highlightRef.current.scrollTop = textareaRef.current.scrollTop;
+      highlightRef.current.scrollLeft = textareaRef.current.scrollLeft;
+    }
+  }, []);
 
   const updateUndoState = useCallback(() => {
     onUndoStateChange?.({
@@ -198,24 +255,36 @@ const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(({
 
   return (
     <div className="flex-1 flex flex-col bg-primary-bg overflow-hidden relative">
-      <textarea
-        ref={textareaRef}
-        value={content}
-        onChange={(e) => onChange(e.target.value)}
-        readOnly={isLocked}
-        onKeyDown={(e) => {
-          if (e.ctrlKey && e.key === "z" && !e.shiftKey) {
-            e.preventDefault();
-            handleUndo();
-          } else if (e.ctrlKey && e.key === "z" && e.shiftKey) {
-            e.preventDefault();
-            handleRedo();
-          }
-        }}
-        className={`flex-1 w-full p-6 bg-primary-bg text-text-primary resize-none outline-none text-sm leading-relaxed font-mono ${isLocked ? "cursor-not-allowed opacity-75" : ""}`}
-        placeholder="Enter your prompt content here..."
-        spellCheck={false}
-      />
+      <div className="flex-1 relative overflow-hidden">
+        {/* Highlight overlay - behind textarea */}
+        {highlightedContent && (
+          <div
+            ref={highlightRef}
+            className="absolute inset-0 p-6 text-sm leading-relaxed font-mono whitespace-pre-wrap wrap-break-word overflow-auto pointer-events-none text-text-primary"
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: highlightedContent }}
+          />
+        )}
+        <textarea
+          ref={textareaRef}
+          value={content}
+          onChange={(e) => onChange(e.target.value)}
+          readOnly={isLocked}
+          onScroll={handleScroll}
+          onKeyDown={(e) => {
+            if (e.ctrlKey && e.key === "z" && !e.shiftKey) {
+              e.preventDefault();
+              handleUndo();
+            } else if (e.ctrlKey && e.key === "z" && e.shiftKey) {
+              e.preventDefault();
+              handleRedo();
+            }
+          }}
+          className={`relative z-10 flex-1 w-full h-full p-6 ${highlightedContent ? "bg-transparent text-transparent caret-text-primary" : "bg-primary-bg text-text-primary"} resize-none outline-none text-sm leading-relaxed font-mono ${isLocked ? "cursor-not-allowed opacity-75" : ""}`}
+          placeholder="Enter your prompt content here..."
+          spellCheck={false}
+        />
+      </div>
 
       {/* Status Bar */}
       <div className="flex items-center justify-between px-4 py-1.5 bg-secondary-bg border-t border-border text-xs text-text-muted font-mono">
@@ -226,16 +295,38 @@ const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(({
           <span className="text-border">|</span>
           <span>Chars: {stats.characters}</span>
         </div>
-        {isSeries && onSeriesStats && (
-          <button
-            onClick={onSeriesStats}
-            className="flex items-center gap-1.5 px-2 py-0.5 rounded hover:bg-border transition-colors text-text-muted hover:text-accent"
-            title="Series Stats"
-          >
-            <BarChart3 className="w-3.5 h-3.5" />
-            <span>Stats</span>
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {isSeries && hasVariablePatterns && (
+            <button
+              onClick={() => setShowVarValues(!showVarValues)}
+              className={`flex items-center gap-1.5 px-2 py-0.5 rounded transition-colors ${showVarValues ? "bg-purple-500/20 text-purple-400" : "hover:bg-border text-text-muted hover:text-purple-400"}`}
+              title={showVarValues ? "Hide variable values" : "Show variable values"}
+            >
+              {showVarValues ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              <span>Values</span>
+            </button>
+          )}
+          {isSeries && onSeriesStats && (
+            <button
+              onClick={onSeriesStats}
+              className="flex items-center gap-1.5 px-2 py-0.5 rounded hover:bg-border transition-colors text-text-muted hover:text-accent"
+              title="Series Stats"
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+              <span>Stats</span>
+            </button>
+          )}
+          {isSeries && onVariables && (
+            <button
+              onClick={onVariables}
+              className="flex items-center gap-1.5 px-2 py-0.5 rounded hover:bg-border transition-colors text-text-muted hover:text-purple-400"
+              title="Variables"
+            >
+              <Variable className="w-3.5 h-3.5" />
+              <span>Variables</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
