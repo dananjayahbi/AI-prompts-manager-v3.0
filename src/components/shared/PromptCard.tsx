@@ -2,7 +2,7 @@
 
 import { Prompt, Project } from "@/generated/prisma";
 import FavoriteButton from "../ui/FavoriteButton";
-import { Lock, ListOrdered } from "lucide-react";
+import { Lock, ListOrdered, Zap } from "lucide-react";
 
 interface PromptCardProps {
   prompt: Prompt & { project?: Project };
@@ -36,6 +36,7 @@ export default function PromptCard({
           <h3 className="text-base font-semibold text-text-primary flex items-center gap-1.5">
             {prompt.isLocked && <Lock className="w-3 h-3 text-amber-400 shrink-0" title="Locked" />}
             {prompt.isSeries && <ListOrdered className="w-3 h-3 text-accent shrink-0" title="Series Prompt" />}
+            {prompt.allowedInFlow && <Zap className="w-3 h-3 text-amber-400/80 shrink-0" title="Available in Flow Tool" />}
             {prompt.title}
           </h3>
           {showProject && prompt.project && (

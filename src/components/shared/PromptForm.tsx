@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Prompt, Project } from "@/generated/prisma";
 import Modal from "../ui/Modal";
 import EmojiPicker from "../ui/EmojiPicker";
-import { ListOrdered } from "lucide-react";
+import { ListOrdered, Zap } from "lucide-react";
 
 // Predefined color palette for prompt dots
 const COLOR_PALETTE = [
@@ -37,6 +37,7 @@ interface PromptFormProps {
     projectId: string;
     highlightColor: string | null;
     isSeries?: boolean;
+    allowedInFlow?: boolean;
   }) => void;
   prompt?: Prompt | null;
   projects: Project[];
@@ -54,16 +55,19 @@ export default function PromptForm({
   const [title, setTitle] = useState("");
   const [highlightColor, setHighlightColor] = useState<string | null>(null);
   const [isSeries, setIsSeries] = useState(false);
+  const [allowedInFlow, setAllowedInFlow] = useState(false);
 
   useEffect(() => {
     if (prompt) {
       setTitle(prompt.title);
       setHighlightColor(prompt.highlightColor);
       setIsSeries(prompt.isSeries);
+      setAllowedInFlow(prompt.allowedInFlow);
     } else {
       setTitle("");
       setHighlightColor(null);
       setIsSeries(false);
+      setAllowedInFlow(false);
     }
   }, [prompt, isOpen]);
 
@@ -80,6 +84,7 @@ export default function PromptForm({
       projectId,
       highlightColor,
       isSeries: isSeries || undefined,
+      allowedInFlow,
     });
     onClose();
   };
@@ -135,6 +140,28 @@ export default function PromptForm({
             )}
           </div>
         )}
+
+        {/* Allow in Flow Toggle - shown for all prompts */}
+        <div>
+          <button
+            type="button"
+            onClick={() => setAllowedInFlow(!allowedInFlow)}
+            className={`flex items-center gap-2 px-3 py-2 rounded-lg border-2 transition-all text-sm w-full ${
+              allowedInFlow
+                ? "border-amber-500 bg-amber-500/10 text-amber-400"
+                : "border-border text-text-muted hover:border-amber-500/50"
+            }`}
+          >
+            <Zap className="w-4 h-4" />
+            <span className="font-medium">Allow in Flow Tool</span>
+            <span className="text-xs ml-auto">
+              {allowedInFlow ? "ON" : "OFF"}
+            </span>
+          </button>
+          <p className="text-xs text-text-muted mt-1">
+            When enabled, this prompt can be fetched by the Advanced Flow desktop tool.
+          </p>
+        </div>
 
         {/* Color Picker */}
         <div>

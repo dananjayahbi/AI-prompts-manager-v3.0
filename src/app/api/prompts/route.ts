@@ -98,6 +98,7 @@ export async function POST(request: NextRequest) {
         projectId,
         highlightColor: highlightColor || null,
         isSeries: body.isSeries || false,
+        allowedInFlow: body.allowedInFlow || false,
         ...(body.isSeries && body.seriesItems?.length > 0
           ? {
               seriesItems: {

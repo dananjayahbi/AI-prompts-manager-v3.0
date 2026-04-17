@@ -468,6 +468,7 @@ export default function Home() {
     projectId: string;
     highlightColor: string | null;
     isSeries?: boolean;
+    allowedInFlow?: boolean;
   }) => {
     try {
       if (editingPrompt) {
@@ -478,6 +479,7 @@ export default function Home() {
           body: JSON.stringify({
             title: data.title,
             highlightColor: data.highlightColor,
+            allowedInFlow: data.allowedInFlow,
           }),
         });
         if (response.ok) {
